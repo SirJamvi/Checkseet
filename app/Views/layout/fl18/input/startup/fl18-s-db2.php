@@ -3,7 +3,7 @@
  * HARD CODE FORM INPUT - FL18-S-DB2 (Revisi 15)
  * Kategori      : startup
  * Lokasi Target : app/Views/layout/fl18/input/startup/fl18-s-db2.php
- * Digenerate    : 2026-12-08 00:48:25
+ * Digenerate    : 2026-12-08 01:13:37
  */
 if (!function_exists('hcGetInputVal')) {
     function hcGetInputVal($alldata, int $rowIdx, string $colDb): string {
@@ -73,8 +73,8 @@ if (!function_exists('hcGetInputVal')) {
             </tr>
             <tr>
                 <td rowspan="1" class="fw-bold">6</td>
-                <td rowspan="1" colspan="3">* Checking contact probe (Check jika patah atau bengkok ganti yang baru) <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par007'); ?><select class="form-control form-select dyn-input-el" id="par007" name="par007" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+                <td rowspan="1" colspan="3">* Checking contact probe (Check jika patah atau bengkok ganti yang baru)</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par007'); ?><select class="form-control form-select dyn-input-el" id="par007" name="par007"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
                 <td rowspan="1" class="fw-bold">7</td>
