@@ -3,7 +3,7 @@
  * HARD CODE FORM INPUT - FL18-S-DB2 (Revisi 15)
  * Kategori      : startup
  * Lokasi Target : app/Views/layout/fl18/input/startup/fl18-s-db2.php
- * Digenerate    : 2026-12-08 01:13:37
+ * Digenerate    : 2026-12-08 01:51:18
  */
 if (!function_exists('hcGetInputVal')) {
     function hcGetInputVal($alldata, int $rowIdx, string $colDb): string {
@@ -19,7 +19,7 @@ if (!function_exists('hcGetInputVal')) {
 <div class="table-responsive" id="fl18-s-db2">
     <?= csrf_field(); ?>
     <input type="hidden" id="cnt-proses" name="cnt-proses" value="1">
-    <input type="hidden" id="revision_id" name="revision_id" value="421">
+    <input type="hidden" id="revision_id" name="revision_id" value="422">
     <?php if (isset($alldata) && isset($number)): ?>
         <input type="hidden" id="number-edit" name="number-edit" value="<?= esc($number) ?>">
     <?php endif; ?>
@@ -41,25 +41,25 @@ if (!function_exists('hcGetInputVal')) {
                 <td rowspan="1" class="fw-bold">1</td>
                 <td rowspan="1" colspan="2">@ Air Pressure 1</td>
                 <td rowspan="1" colspan="1">0.05 ~ 0.15 MPa</td>
-                <td colspan="1"><input type="number" step="0.000000001" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par001" name="par001" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par001')) ?>" data-min="0.05" data-orig-min="0.05" data-max="0.15" data-orig-max="0.15" data-param-name="0.05 ~ 0.15 MPa"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 0.05 ~ 0.15</small></td>
+                <td colspan="1"><input type="number" step="any" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par001" name="par001" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par001')) ?>" data-min="0.05" data-orig-min="0.05" data-max="0.15" data-orig-max="0.15" data-param-name="0.05 ~ 0.15 MPa"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 0.05 ~ 0.15</small></td>
             </tr>
             <tr>
                 <td rowspan="1" class="fw-bold">2</td>
                 <td rowspan="1" colspan="2">@ Air Pressure 2</td>
                 <td rowspan="1" colspan="1">0.35 ~ 0.50 MPa</td>
-                <td colspan="1"><input type="number" step="0.000000001" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par002" name="par002" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par002')) ?>" data-min="0.35" data-orig-min="0.35" data-max="0.5" data-orig-max="0.5" data-param-name="0.35 ~ 0.50 MPa"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 0.35 ~ 0.5</small></td>
+                <td colspan="1"><input type="number" step="any" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par002" name="par002" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par002')) ?>" data-min="0.35" data-orig-min="0.35" data-max="0.5" data-orig-max="0.5" data-param-name="0.35 ~ 0.50 MPa"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 0.35 ~ 0.5</small></td>
             </tr>
             <tr>
                 <td rowspan="1" class="fw-bold">3</td>
                 <td rowspan="1" colspan="2">Middle Push Up</td>
                 <td rowspan="1" colspan="1">-80 kPa atau kurang</td>
-                <td colspan="1"><input type="number" step="0.000000001" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par003" name="par003" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par003')) ?>" data-max="-80" data-orig-max="-80" data-param-name="-80 kPa atau kurang"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: -∞ ~ -80</small></td>
+                <td colspan="1"><input type="number" step="any" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par003" name="par003" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par003')) ?>" data-max="-80" data-orig-max="-80" data-param-name="-80 kPa atau kurang"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: -∞ ~ -80</small></td>
             </tr>
             <tr>
                 <td rowspan="1" class="fw-bold">4</td>
                 <td rowspan="1" colspan="2">@ Needle Push Up</td>
                 <td rowspan="1" colspan="1">0.30 ~ 0.60 mm</td>
-                <td colspan="1"><input type="number" step="0.000000001" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par004" name="par004" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par004')) ?>" data-min="0.3" data-orig-min="0.3" data-max="0.6" data-orig-max="0.6" data-param-name="0.30 ~ 0.60 mm"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 0.3 ~ 0.6</small></td>
+                <td colspan="1"><input type="number" step="any" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par004" name="par004" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par004')) ?>" data-min="0.3" data-orig-min="0.3" data-max="0.6" data-orig-max="0.6" data-param-name="0.30 ~ 0.60 mm"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 0.3 ~ 0.6</small></td>
             </tr>
             <tr>
                 <td rowspan="2" class="fw-bold">5</td>
@@ -83,87 +83,92 @@ if (!function_exists('hcGetInputVal')) {
                 <td colspan="1"><?php $rawU = trim(hcGetInputVal($alldata ?? null, 0, 'par008')); $uParts = $rawU !== '' ? explode(' ', $rawU, 2) : ['', '']; $uNum = $uParts[0] ?? ''; $uCur = ($uParts[1] ?? '') ?: 'N'; ?><div class="input-group" style="min-width: 165px;"><input type="hidden" id="par008" name="par008" value="<?= esc($rawU) ?>"><input type="number" step="any" class="form-control text-center dyn-input-el dyn-unit-val" id="par008_val" data-target-col="par008" value="<?= esc($uNum) ?>" style=""><select class="form-select dyn-unit-sel" id="par008_unit" data-target-col="par008" style="max-width: 88px; padding-left: 6px; padding-right: 20px;"><option value="N" data-min="0.6" data-max="1" <?= ($uCur === 'N') ? 'selected' : '' ?>>N</option><option value="gr" data-min="60" data-max="100" <?= ($uCur === 'gr') ? 'selected' : '' ?>>gr</option></select></div></td>
             </tr>
             <tr>
-                <td rowspan="4" class="fw-bold">8</td>
+                <td rowspan="1" class="fw-bold">8</td>
+                <td rowspan="1" colspan="3">* Pengecekan posisi die bonding di monitor</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par009'); ?><select class="form-control form-select dyn-input-el" id="par009" name="par009"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+            </tr>
+            <tr>
+                <td rowspan="4" class="fw-bold">9</td>
                 <td rowspan="4" colspan="1">@ Dispenser indication</td>
                 <td rowspan="1" colspan="1">Air Pressure</td>
                 <td rowspan="1" colspan="1">0.01 ~ 0.2 Mpa</td>
-                <td colspan="1"><input type="number" step="0.000000001" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par010" name="par010" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par010')) ?>" data-min="0.01" data-orig-min="0.01" data-max="0.2" data-orig-max="0.2" data-param-name="0.01 ~ 0.2 Mpa"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 0.01 ~ 0.2</small></td>
+                <td colspan="1"><input type="number" step="any" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par010" name="par010" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par010')) ?>" data-min="0.01" data-orig-min="0.01" data-max="0.2" data-orig-max="0.2" data-param-name="0.01 ~ 0.2 Mpa"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 0.01 ~ 0.2</small></td>
             </tr>
             <tr>
                 <td rowspan="1" colspan="1">Dispense Time</td>
                 <td rowspan="1" colspan="1">10 ~ 100 ms</td>
-                <td colspan="1"><input type="number" step="0.000000001" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par011" name="par011" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par011')) ?>" data-min="10" data-orig-min="10" data-max="100" data-orig-max="100" data-param-name="10 ~ 100 ms"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 10 ~ 100</small></td>
+                <td colspan="1"><input type="number" step="any" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par011" name="par011" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par011')) ?>" data-min="10" data-orig-min="10" data-max="100" data-orig-max="100" data-param-name="10 ~ 100 ms"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: 10 ~ 100</small></td>
             </tr>
             <tr>
                 <td rowspan="1" colspan="1">Vacuum pressure</td>
                 <td rowspan="1" colspan="1">-0.30 ~ -0.10 kPa</td>
-                <td colspan="1"><input type="number" step="0.000000001" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par012" name="par012" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par012')) ?>" data-min="-0.3" data-orig-min="-0.3" data-max="-0.1" data-orig-max="-0.1" data-param-name="-0.30 ~ -0.10 kPa"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: -0.3 ~ -0.1</small></td>
+                <td colspan="1"><input type="number" step="any" class="form-control text-center dyn-input-el dyn-number-input" style="min-width: 95px; " id="par012" name="par012" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par012')) ?>" data-min="-0.3" data-orig-min="-0.3" data-max="-0.1" data-orig-max="-0.1" data-param-name="-0.30 ~ -0.10 kPa"><small class="dyn-std-label text-muted d-block mt-1" style="font-size:10px;">Std: -0.3 ~ -0.1</small></td>
             </tr>
             <tr>
                 <td rowspan="1" colspan="2">Nilai Air pressure, Dispenser time , vacuum pressure disesuaikan agar mendapatkan nilai /hasil ag paste yg standard <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
                 <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par024'); ?><select class="form-control form-select dyn-input-el" id="par024" name="par024" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
-                <td rowspan="2" class="fw-bold">9</td>
+                <td rowspan="2" class="fw-bold">10</td>
                 <td rowspan="2" colspan="2">* Check kondisi Ag Paste di monitor</td>
                 <td rowspan="1" colspan="1">Posisi <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
                 <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par013'); ?><select class="form-control form-select dyn-input-el" id="par013" name="par013" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
-                <td rowspan="1" colspan="1">Quantity <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par014'); ?><select class="form-control form-select dyn-input-el" id="par014" name="par014" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+                <td rowspan="1" colspan="1">Quantity</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par014'); ?><select class="form-control form-select dyn-input-el" id="par014" name="par014"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
-                <td rowspan="2" class="fw-bold">10</td>
+                <td rowspan="2" class="fw-bold">11</td>
                 <td rowspan="2" colspan="2">* Check arah Ion Blower Fan</td>
-                <td rowspan="1" colspan="1">Posisi blower <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par015'); ?><select class="form-control form-select dyn-input-el" id="par015" name="par015" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+                <td rowspan="1" colspan="1">Posisi blower</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par015'); ?><select class="form-control form-select dyn-input-el" id="par015" name="par015"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
-                <td rowspan="1" colspan="1">Putaran blower <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par016'); ?><select class="form-control form-select dyn-input-el" id="par016" name="par016" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
-            </tr>
-            <tr>
-                <td rowspan="1" class="fw-bold">11</td>
-                <td rowspan="1" colspan="2">* Cleaning Machine</td>
-                <td rowspan="1" colspan="1">Bersihkan mesin dan sekitarnya dari debu dan kotoran <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par017'); ?><select class="form-control form-select dyn-input-el" id="par017" name="par017" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+                <td rowspan="1" colspan="1">Putaran blower</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par016'); ?><select class="form-control form-select dyn-input-el" id="par016" name="par016"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
                 <td rowspan="1" class="fw-bold">12</td>
-                <td rowspan="1" colspan="2">* Pemeriksaan grounding (Baut pengunci di conductive mat, banana plug, koneksi kabel grounding)</td>
-                <td rowspan="1" colspan="1">Terpasang bagus/tidak longgar, lepas, putus <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par018'); ?><select class="form-control form-select dyn-input-el" id="par018" name="par018" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+                <td rowspan="1" colspan="2">* Cleaning Machine</td>
+                <td rowspan="1" colspan="1">Bersihkan mesin dan sekitarnya dari debu dan kotoran</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par017'); ?><select class="form-control form-select dyn-input-el" id="par017" name="par017"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
                 <td rowspan="1" class="fw-bold">13</td>
-                <td rowspan="1" colspan="2">* Cek Kondisi Collet</td>
-                <td rowspan="1" colspan="1">Jika terjadi kerusakan atau diluar standard, lakukan pergantian dengan yang baru. Jika OK lanjutkan proses <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par019'); ?><select class="form-control form-select dyn-input-el" id="par019" name="par019" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+                <td rowspan="1" colspan="2">* Pemeriksaan grounding (Baut pengunci di conductive mat, banana plug, koneksi kabel grounding)</td>
+                <td rowspan="1" colspan="1">Terpasang bagus/tidak longgar, lepas, putus</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par018'); ?><select class="form-control form-select dyn-input-el" id="par018" name="par018"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
                 <td rowspan="1" class="fw-bold">14</td>
+                <td rowspan="1" colspan="2">* Cek Kondisi Collet</td>
+                <td rowspan="1" colspan="1">Jika terjadi kerusakan atau diluar standard, lakukan pergantian dengan yang baru. Jika OK lanjutkan proses</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par019'); ?><select class="form-control form-select dyn-input-el" id="par019" name="par019"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+            </tr>
+            <tr>
+                <td rowspan="1" class="fw-bold">15</td>
                 <td rowspan="1" colspan="2">* Cek Kondisi Mesin terhadap Pick Up Miss Chip</td>
-                <td rowspan="1" colspan="1">Berdasarkan Sensor <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par020'); ?><select class="form-control form-select dyn-input-el" id="par020" name="par020" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+                <td rowspan="1" colspan="1">Berdasarkan Sensor</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par020'); ?><select class="form-control form-select dyn-input-el" id="par020" name="par020"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
-                <td rowspan="2" class="fw-bold">15</td>
+                <td rowspan="2" class="fw-bold">16</td>
                 <td rowspan="2" colspan="2">Collet Bonding Arm Check (gunakan jari untuk mengecek pergerakan bonding collet)</td>
-                <td rowspan="1" colspan="1">Arah depan-belakang (fix tidak bergerak) <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par021'); ?><select class="form-control form-select dyn-input-el" id="par021" name="par021" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
+                <td rowspan="1" colspan="1">Arah depan-belakang (fix tidak bergerak)</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par021'); ?><select class="form-control form-select dyn-input-el" id="par021" name="par021"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
-                <td rowspan="1" colspan="1">Arah atas-bawah <span class="text-danger fw-bold" title="Wajib diisi">*</span></td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par022'); ?><select class="form-control form-select dyn-input-el" id="par022" name="par022" required data-is-required="1"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
-            </tr>
-            <tr>
-                <td rowspan="1" class="fw-bold">16</td>
-                <td rowspan="1" colspan="3">Judgment Start Up *</td>
-                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par025'); $dv = ($v === '✔' || $v === 'OK') ? '✔' : (($v === '✖' || $v === 'NG') ? '✖' : $v); ?><input type="text" class="form-control text-center fw-bold dyn-input-el dyn-auto-judgment" id="par025" name="par025" value="<?= esc($dv) ?>" data-target-eval="*" readonly style="min-width: 80px; font-size: 1.15rem; background-color: #f8f9fa; cursor: not-allowed;"></td>
+                <td rowspan="1" colspan="1">Arah atas-bawah</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par022'); ?><select class="form-control form-select dyn-input-el" id="par022" name="par022"><option value="">-- Pilih --</option><option value="✔" <?= in_array($v, ['✔', 'OK', 'V'], true) ? 'selected' : '' ?>>✔ (OK)</option><option value="✖" <?= in_array($v, ['✖', 'NG', 'X'], true) ? 'selected' : '' ?>>✖ (NG)</option></select></td>
             </tr>
             <tr>
                 <td rowspan="1" class="fw-bold">17</td>
+                <td rowspan="1" colspan="3">Judgment Start Up *</td>
+                <td colspan="1"><?php $v = hcGetInputVal($alldata ?? null, 0, 'par025'); $dv = ($v === '✔' || $v === 'OK') ? '✔' : (($v === '✖' || $v === 'NG') ? '✖' : $v); ?><input type="text" class="form-control text-center fw-bold dyn-input-el dyn-auto-judgment" id="par025" name="par025" value="<?= esc($dv) ?>" data-target-eval="par001,par002,par003,par004,par005,par006,par008,par009,par010,par011,par012,par024,par013,par014,par015,par016,par017,par018,par019,par020,par021,par022" readonly style="min-width: 80px; font-size: 1.15rem; background-color: #f8f9fa; cursor: not-allowed;"></td>
+            </tr>
+            <tr>
+                <td rowspan="1" class="fw-bold">18</td>
                 <td rowspan="1" colspan="3">Note #</td>
                 <td colspan="1"><input type="text" class="form-control dyn-input-el" style="min-width: 110px; " id="par023" name="par023" value="<?= esc(hcGetInputVal($alldata ?? null, 0, 'par023')) ?>" data-is-note="1"></td>
             </tr>
