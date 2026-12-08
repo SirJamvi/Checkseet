@@ -128,3 +128,7 @@ nb-configuration.xml
 
 /results/
 /phpunit*.xml
+
+
+# Local backups (never commit or push)
+/backup/
