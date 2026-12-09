@@ -11,7 +11,7 @@
                 <h4 class="m-0 font-weight-bold text-primary">
                     <i class="fas fa-calendar-week me-2"></i>Weekly Approval Data &ndash; Startup Checksheet
                 </h4>
-                <div class="small text-muted mt-1">Rekap dokumen startup per periode mingguan (Senin s/d Minggu 23:59) dengan fitur Granular Day-Unlock Reject</div>
+                <div class="small text-muted mt-1">Rekap dokumen startup per blok 7 hari bulanan (Shift 07:00 s/d Akhir Shift C 06:59, tidak lintas bulan) dengan fitur Granular Day-Unlock Reject</div>
             </div>
             <a href="<?= base_url('approval/weekly') ?>" class="btn btn-outline-secondary btn-sm shadow-sm">
                 <i class="fas fa-arrow-left me-1"></i> Kembali ke Pusat Approval
@@ -67,9 +67,14 @@
                                 
                                 <!-- Periode, Info Mesin & Alert Granular Reject -->
                                 <td>
-                                    <div class="d-flex align-items-center gap-1 font-weight-bold text-dark">
+                                    <?php $rowTargetDays = getPeriodDayCount($row['period_start'] ?? null, $row['period_end'] ?? null); ?>
+                                    <div class="d-flex align-items-center gap-1 font-weight-bold text-dark flex-wrap">
                                         <i class="far fa-calendar-alt text-primary me-1"></i>
                                         <?= date('d M Y', strtotime($row['period_start'])) ?> &mdash; <?= date('d M Y', strtotime($row['period_end'])) ?>
+                                        <span class="badge bg-light text-dark border ms-1" style="font-size: 0.7rem;"><?= $rowTargetDays ?> Hari</span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.72rem;">
+                                        Shift 07:00 s/d Akhir Shift C <?= date('d M', strtotime($row['period_end'] . ' +1 day')) ?> 06:59
                                     </div>
                                     
                                     <div class="mt-1 d-flex flex-wrap gap-1 align-items-center">

@@ -280,7 +280,7 @@ function sl33CsSetDailyOk() {
     function evalJudg() {
         var judgEl = document.getElementById('par021');
         if (!judgEl) return;
-        var isStandby = !!(document.getElementById('is-standby') && document.getElementById('is-standby').checked);
+        var isStandby = !!((document.getElementById('is-standby') && document.getElementById('is-standby').checked) || (document.getElementById('is-libur') && document.getElementById('is-libur').checked));
         if (isStandby) {
             judgEl.value = '-';
             judgEl.style.backgroundColor = '#e9ecef';
@@ -328,6 +328,8 @@ function sl33CsSetDailyOk() {
     });
     var standbyEl = document.getElementById('is-standby');
     if (standbyEl) standbyEl.addEventListener('change', evalJudg);
+    var liburEl = document.getElementById('is-libur');
+    if (liburEl) liburEl.addEventListener('change', evalJudg);
 
     evalJudg();
 })();

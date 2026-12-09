@@ -175,15 +175,30 @@ class History extends BaseController
                 $machno
             );
         } else {
-            $alldata = $this->StartupModel->getAll(
-                $dateStart,
-                $dateEnd,
-                $device,
-                $process,
-                $model,
-                $lotno,
-                $machno
-            );
+            if ($weeklyId > 0) {
+                $wModelTmp = new \App\Models\WeeklyApprovalModel();
+                $wRecTmp   = $wModelTmp->find($weeklyId);
+                $wStartTmp = $wRecTmp['period_start'] ?? ($dateStart ? date('Y-m-d', strtotime($dateStart)) : '');
+                $wEndTmp   = $wRecTmp['period_end'] ?? ($dateEnd ? date('Y-m-d', strtotime($dateEnd)) : '');
+                $alldata   = $this->StartupModel->getWeeklyChecksheetData(
+                    $weeklyId,
+                    $device,
+                    $process,
+                    $machno,
+                    $wStartTmp,
+                    $wEndTmp
+                );
+            } else {
+                $alldata = $this->StartupModel->getAll(
+                    $dateStart,
+                    $dateEnd,
+                    $device,
+                    $process,
+                    $model,
+                    $lotno,
+                    $machno
+                );
+            }
         }
 
         $latestDate = 0;
@@ -325,18 +340,19 @@ class History extends BaseController
                 }
 
                 if (!empty($refDate)) {
-                    $time = strtotime($refDate);
-                    $monday = date('Y-m-d', strtotime('monday this week', $time));
-                    $sunday = date('Y-m-d', strtotime('sunday this week', $time));
+                    $refYmd = !empty($alldata[0]) ? getRecordWorkDate($alldata[0], 'Y-m-d') : date('Y-m-d', strtotime($refDate));
+                    $blk    = getMonthlyWeeklyPeriod($refYmd !== '-' ? $refYmd : null);
+                    $pStart = $blk['period_start'];
+                    $pEnd   = $blk['period_end'];
 
-                    $weeklyInfo = $weeklyModel->where('period_start', $monday)
-                        ->where('period_end', $sunday)
+                    $weeklyInfo = $weeklyModel->where('period_start', $pStart)
+                        ->where('period_end', $pEnd)
                         ->where('device', null)
                         ->first();
 
                     if (!$weeklyInfo) {
-                        $weeklyInfo = $weeklyModel->where('period_start', $monday)
-                            ->where('period_end', $sunday)
+                        $weeklyInfo = $weeklyModel->where('period_start', $pStart)
+                            ->where('period_end', $pEnd)
                             ->orderBy('id', 'DESC')
                             ->first();
                     }
@@ -401,6 +417,21 @@ class History extends BaseController
             }
         }
 
+        $wsfSlots      = [];
+        $wsfRowsPerSub = 1;
+        if ($typeProcess === 'startup' && $weeklyId > 0 && !empty($weeklyInfo['period_start']) && !empty($weeklyInfo['period_end'])) {
+            $viewFilePath = APPPATH . 'Views/layout/' . $device . '/history/' . $typeProcess . '/' . $process . '.php';
+            $formatted    = \App\Libraries\WeeklyStartupFormatter::prepare(
+                $alldata,
+                $weeklyInfo['period_start'],
+                $weeklyInfo['period_end'],
+                $viewFilePath
+            );
+            $alldata       = $formatted['display_rows'];
+            $wsfSlots      = $formatted['slots'];
+            $wsfRowsPerSub = $formatted['rows_per_submission'];
+        }
+
         return compact(
             'alldata',
             'namaProduk',
@@ -414,7 +445,9 @@ class History extends BaseController
             'tglBerlaku',
             'namaApprover',
             'revisi',
-            'weeklyInfo'
+            'weeklyInfo',
+            'wsfSlots',
+            'wsfRowsPerSub'
         );
     }
 
@@ -451,6 +484,13 @@ class History extends BaseController
             $_SERVER['REQUEST_URI'] = 'exportExcel';
             $viewPath = "/layout/" . $device . "/history/" . $typeProcess . "/" . $process;
             $htmlString = view($viewPath, ['alldata' => $context['alldata']]);
+            if (!empty($context['wsfSlots'])) {
+                $htmlString = \App\Libraries\WeeklyStartupFormatter::postProcessHtml(
+                    $htmlString,
+                    $context['wsfSlots'],
+                    (int) ($context['wsfRowsPerSub'] ?? 1)
+                );
+            }
 
             while (ob_get_level() > 0) {
                 ob_end_clean();
@@ -503,6 +543,13 @@ class History extends BaseController
             $_SERVER['REQUEST_URI'] = 'exportPDF';
             $viewPath = "/layout/" . $device . "/history/" . $typeProcess . "/" . $process;
             $htmlString = view($viewPath, ['alldata' => $context['alldata']]);
+            if (!empty($context['wsfSlots'])) {
+                $htmlString = \App\Libraries\WeeklyStartupFormatter::postProcessHtml(
+                    $htmlString,
+                    $context['wsfSlots'],
+                    (int) ($context['wsfRowsPerSub'] ?? 1)
+                );
+            }
 
             $pdfGen = new PdfGenerator();
             $pdfGen->generate($htmlString, $context);

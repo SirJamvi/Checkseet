@@ -48,7 +48,8 @@
                     <div class="col-md-7">
                         <div>
                             <i class="far fa-calendar-alt text-primary me-1"></i>
-                            <strong>Periode Minggu:</strong> <?= date('d F Y', strtotime($mingguan['period_start'])) ?> &mdash; <?= date('d F Y', strtotime($mingguan['period_end'])) ?> <span class="badge bg-dark">23:59</span>
+                            <strong>Periode:</strong> <?= esc(formatWeeklyPeriodShiftText($mingguan['period_start'], $mingguan['period_end'])) ?>
+                            <span class="badge bg-dark ms-1"><?= (int)($target_days ?? 7) ?> Hari</span>
                         </div>
                         <div class="mt-2">
                             <strong>Total Dokumen Mingguan:</strong> <span class="badge bg-primary fs-6"><?= count($grouped_data ?? []) ?> Dokumen</span>
@@ -89,7 +90,7 @@
             <!-- Tabel Utama: Checksheet Mingguan Dikelompokkan per Form Unit Mesin 7 Hari -->
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <h5 class="font-weight-bold text-dark m-0">
-                    <i class="fas fa-calendar-check text-primary me-2"></i>Daftar Form Checksheet Mingguan (Senin &mdash; Minggu 23:59)
+                    <i class="fas fa-calendar-check text-primary me-2"></i>Daftar Form Checksheet Mingguan (Blok <?= (int)($target_days ?? 7) ?> Hari &mdash; Shift 07:00 s/d 06:59)
                 </h5>
                 <span class="badge bg-light text-dark border">
                     <?= count($grouped_data ?? []) ?> Form Terdaftar
@@ -104,9 +105,9 @@
                             <th style="width: 120px;">Device</th>
                             <th>Nama Proses</th>
                             <th style="width: 100px;">No. Mesin</th>
-                            <th>Hari & Tanggal Terisi (Senin - Minggu)</th>
+                            <th>Hari &amp; Tanggal Terisi (Acuan <?= (int)($target_days ?? 7) ?> Hari)</th>
                             <th>Lot No</th>
-                            <th style="width: 160px;">Status Daily Check</th>
+                            <th style="width: 185px;">Status Daily Check</th>
                             <th style="width: 220px;">Aksi Form Mingguan</th>
                         </tr>
                     </thead>
@@ -123,10 +124,20 @@
                                 <td class="text-center">
                                     <span class="badge bg-dark fs-6"><?= esc($row['machno'] ?: '-') ?></span>
                                 </td>
+                                <?php
+                                    $rowFilledDays = (int)($row['total_days'] ?? 0);
+                                    $rowTargetDays = (int)($row['target_days'] ?? $target_days ?? 7);
+                                    $rowTotalSubs  = (int)($row['total_submissions'] ?? $rowFilledDays);
+                                    $rowRejDays    = (int)($row['rejected_days'] ?? 0);
+                                    $rowPendDays   = (int)($row['pending_days'] ?? 0);
+                                ?>
                                 <td>
                                     <div>
                                         <i class="far fa-calendar-check text-primary me-1"></i>
-                                        <strong><?= $row['total_days'] ?> Hari Terisi</strong>
+                                        <strong><?= $rowFilledDays ?>/<?= $rowTargetDays ?> Hari Terisi</strong>
+                                        <?php if ($rowTotalSubs > $rowFilledDays): ?>
+                                            <span class="badge bg-light text-dark border ms-1" style="font-size: 0.72rem;" title="Terdapat hari yang diisi lebih dari 1 kali"><?= $rowTotalSubs ?> Inputan</span>
+                                        <?php endif; ?>
                                     </div>
                                     <div class="small text-muted mt-1">
                                         <?= implode(', ', $row['dates']) ?>
@@ -141,21 +152,29 @@
                                     ?>
                                     <?php if(!empty($row['rejected_count']) && $row['rejected_count'] > 0): ?>
                                         <span class="badge bg-danger shadow-sm">
-                                            <i class="fas fa-times-circle me-1"></i><?= $row['rejected_count'] ?> Hari Di-reject
+                                            <i class="fas fa-times-circle me-1"></i><?= $rowRejDays > 0 ? $rowRejDays : $row['rejected_count'] ?> Hari Di-reject
                                         </span>
-                                        <?php if($row['pending_count'] > 0): ?>
+                                        <?php if($rowPendDays > 0): ?>
                                             <div class="badge bg-warning text-dark mt-1">
-                                                <i class="fas fa-clock me-1"></i><?= $row['pending_count'] ?> Hari Pending
+                                                <i class="fas fa-clock me-1"></i><?= $rowPendDays ?> Hari Pending
                                             </div>
                                         <?php endif; ?>
+                                        <div class="small text-muted mt-1">Terisi: <strong><?= $rowFilledDays ?>/<?= $rowTargetDays ?> Hari</strong></div>
                                     <?php elseif($row['pending_count'] > 0): ?>
                                         <span class="badge bg-warning text-dark shadow-sm">
-                                            <i class="fas fa-clock me-1"></i><?= $row['pending_count'] ?> Hari Pending
+                                            <i class="fas fa-clock me-1"></i><?= $rowPendDays > 0 ? $rowPendDays : $row['pending_count'] ?> Hari Pending
                                         </span>
+                                        <div class="small text-muted mt-1">Terisi: <strong><?= $rowFilledDays ?>/<?= $rowTargetDays ?> Hari</strong></div>
                                     <?php else: ?>
-                                        <span class="badge bg-success shadow-sm">
-                                            <i class="fas fa-check-circle me-1"></i>Lengkap (<?= $row['approved_count'] ?> Hari)
-                                        </span>
+                                        <?php if($rowFilledDays >= $rowTargetDays): ?>
+                                            <span class="badge bg-success shadow-sm">
+                                                <i class="fas fa-check-circle me-1"></i>Lengkap (<?= $rowFilledDays ?>/<?= $rowTargetDays ?> Hari)
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="badge bg-info text-dark shadow-sm" title="Seluruh input harian yang terisi sudah di-approve daily; tetap dapat dilanjutkan ke Weekly Approval">
+                                                <i class="fas fa-check-circle me-1"></i>Checked (<?= $rowFilledDays ?>/<?= $rowTargetDays ?> Hari)
+                                            </span>
+                                        <?php endif; ?>
                                     <?php endif; ?>
 
                                     <!-- Status Approval Mingguan Khusus Dokumen Ini -->

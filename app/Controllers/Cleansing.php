@@ -194,7 +194,7 @@ class Cleansing extends BaseController
             $sql = "SELECT id, number, device, process, machno, model, lotno, shift, `group`, empid, name, created_at
                     FROM `{$tbl}`
                     WHERE DATE(created_at) = ? 
-                      AND TIME(created_at) < '08:00:00'
+                      AND TIME(created_at) < '07:00:00'
                       AND (shift = 'C' OR shift = '3')
                     ORDER BY id ASC";
             $rows = $db->query($sql, [$targetDate])->getResultArray();
@@ -281,7 +281,7 @@ class Cleansing extends BaseController
                     SET created_at = DATE_SUB(created_at, INTERVAL 1 DAY),
                         work_date = ?
                     WHERE DATE(created_at) = ? 
-                      AND TIME(created_at) < '08:00:00' 
+                      AND TIME(created_at) < '07:00:00' 
                       AND (shift = 'C' OR shift = '3')", [$prevDate, $targetDate]);
         $totalForegoing = $db->affectedRows();
 
@@ -294,7 +294,7 @@ class Cleansing extends BaseController
                             ELSE par008 
                         END
                     WHERE DATE(created_at) = ? 
-                      AND TIME(created_at) < '08:00:00' 
+                      AND TIME(created_at) < '07:00:00' 
                       AND (shift = 'C' OR shift = '3')", [$prevDate, $targetDate, $targetDate]);
         $totalProduction = $db->affectedRows();
 
@@ -303,7 +303,7 @@ class Cleansing extends BaseController
                     SET created_at = DATE_SUB(created_at, INTERVAL 1 DAY),
                         work_date = ?
                     WHERE DATE(created_at) = ? 
-                      AND TIME(created_at) < '08:00:00' 
+                      AND TIME(created_at) < '07:00:00' 
                       AND (shift = 'C' OR shift = '3')", [$prevDate, $targetDate]);
         $totalStartup = $db->affectedRows();
 

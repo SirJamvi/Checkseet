@@ -25,8 +25,13 @@
                     <i class="fas fa-calendar-week me-2"></i>Checksheet Mingguan (7 Hari) - <?= esc($process_name ?: $process) ?>
                 </h4>
                 <div class="text-muted small mt-1">
-                    <span><i class="far fa-calendar-alt text-primary me-1"></i> Periode Minggu: <strong><?= date('d M Y', strtotime($period_start)) ?> &mdash; <?= date('d M Y', strtotime($period_end)) ?> (23:59)</strong></span>
-                    <span class="ms-3"><i class="fas fa-calendar-check text-success me-1"></i> Terisi: <strong><?= count($alldata) ?> Hari</strong></span>
+                    <span><i class="far fa-calendar-alt text-primary me-1"></i> Periode: <strong><?= esc($period_shift_label ?? formatWeeklyPeriodShiftText($period_start, $period_end)) ?></strong></span>
+                    <span class="ms-3">
+                        <i class="fas fa-calendar-check text-success me-1"></i> Terisi: <strong><?= (int)($filled_days ?? 0) ?>/<?= (int)($target_days ?? 7) ?> Hari</strong>
+                        <?php if (!empty($actual_submissions) && (int)$actual_submissions > (int)($filled_days ?? 0)): ?>
+                            <span class="text-muted">(<?= (int)$actual_submissions ?> Inputan)</span>
+                        <?php endif; ?>
+                    </span>
                 </div>
             </div>
             <div class="d-flex gap-2 flex-wrap align-items-center">

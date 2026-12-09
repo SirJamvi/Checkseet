@@ -189,9 +189,9 @@
                     <span class="input-group-text text-primary font-weight-bold" id="basic-addon2" style="background-color: #f0f7ff;">Shift----:</span>
                     <select class="form-control font-weight-bold" id="shift-txt" name="shift-txt" required>
                         <option value="">Pilih Shift (Wajib)</option>
-                        <option value="A" <?= $autoShift === 'A' ? 'selected' : '' ?>>A (Pagi: 07:01 - 15:40)</option>
+                        <option value="A" <?= $autoShift === 'A' ? 'selected' : '' ?>>A (Pagi: 07:00 - 15:40)</option>
                         <option value="B" <?= $autoShift === 'B' ? 'selected' : '' ?>>B (Sore: 15:41 - 23:20)</option>
-                        <option value="C" <?= $autoShift === 'C' ? 'selected' : '' ?>>C (Malam: 23:21 - 07:00)</option>
+                        <option value="C" <?= $autoShift === 'C' ? 'selected' : '' ?>>C (Malam: 23:21 - 06:59)</option>
                     </select>
                   </div>
 
@@ -219,21 +219,38 @@
           ?>
           <div id="standby-wrapper" class="card border-warning mb-3 shadow-sm" style="display: none; background: #fffdf5; border-radius: 6px;">
             <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <div class="d-flex align-items-center">
-                <div class="form-check form-switch me-2 mb-0" style="min-height: auto;">
-                  <input class="form-check-input" type="checkbox" id="is-standby" name="is_standby" value="1" style="cursor: pointer; width: 2em; height: 1.1em; margin-top: 0.15em;">
-                </div>
-                <div>
+              <div class="d-flex flex-wrap align-items-center gap-3">
+                <div class="d-flex align-items-center">
+                  <div class="form-check form-switch me-2 mb-0" style="min-height: auto;">
+                    <input class="form-check-input" type="checkbox" id="is-standby" name="is_standby" value="1" style="cursor: pointer; width: 2em; height: 1.1em; margin-top: 0.15em;">
+                  </div>
                   <label for="is-standby" class="form-check-label fw-bold text-dark mb-0 small" style="cursor: pointer;">
                     <i class="fas fa-power-off text-warning me-1"></i> Mesin Stand By
                   </label>
-                  <span class="text-muted ms-2 d-none d-sm-inline" style="font-size: 0.78rem;">
-                    (Aktifkan jika mesin idle/standby: parameter otomatis "-", Note wajib diisi)
-                  </span>
                 </div>
+
+                <div class="vr d-none d-sm-inline-block" style="height: 20px; opacity: 0.25;"></div>
+
+                <div class="d-flex align-items-center">
+                  <div class="form-check form-switch me-2 mb-0" style="min-height: auto;">
+                    <input class="form-check-input" type="checkbox" id="is-libur" name="is_libur" value="1" style="cursor: pointer; width: 2em; height: 1.1em; margin-top: 0.15em;">
+                  </div>
+                  <label for="is-libur" class="form-check-label fw-bold text-dark mb-0 small" style="cursor: pointer;">
+                    <i class="fas fa-calendar-times text-primary me-1"></i> Mesin Libur
+                  </label>
+                </div>
+
+                <span class="text-muted d-none d-md-inline" style="font-size: 0.78rem;">
+                  (Parameter otomatis "-", Note otomatis terisi &amp; dapat ditambah keterangan)
+                </span>
               </div>
-              <div id="standby-badge" class="badge bg-warning text-dark px-2 py-1 fw-bold shadow-sm" style="display: none; font-size: 0.75rem;">
-                <i class="fas fa-pause-circle me-1"></i> STAND BY AKTIF
+              <div class="d-flex align-items-center gap-2">
+                <div id="standby-badge" class="badge bg-warning text-dark px-2 py-1 fw-bold shadow-sm" style="display: none; font-size: 0.75rem;">
+                  <i class="fas fa-pause-circle me-1"></i> STAND BY AKTIF
+                </div>
+                <div id="libur-badge" class="badge bg-primary text-white px-2 py-1 fw-bold shadow-sm" style="display: none; font-size: 0.75rem;">
+                  <i class="fas fa-calendar-times me-1"></i> HARI LIBUR AKTIF
+                </div>
               </div>
             </div>
           </div>
@@ -417,14 +434,16 @@ function checkSubmit() {
         }
     }
 
-    if ($('#is-standby').is(':checked')) {
+    var specialMode = getActiveSpecialMode();
+    if (specialMode) {
         var $noteInput = findNoteInput();
         if ($noteInput && (!$.trim($noteInput.val()) || $.trim($noteInput.val()) === '-')) {
-            alert("GAGAL: Mesin dalam status STAND BY.\nKolom Catatan/Note WAJIB diisi keterangan/alasan standby!");
+            var modeLabel = (specialMode === 'libur') ? 'HARI LIBUR' : 'STAND BY';
+            alert("GAGAL: Mesin dalam status " + modeLabel + ".\nKolom Catatan/Note WAJIB diisi keterangan!");
             $noteInput.focus();
             return false;
         }
-        applyStandbyMode(true);
+        applySpecialMachineMode(specialMode);
     }
 
     $('input[id$="_val"]').each(function() {
@@ -447,7 +466,7 @@ function getAutoShift() {
     var m = String(now.getMinutes()).padStart(2, '0');
     var hi = h + ':' + m;
 
-    if (hi >= '07:01' && hi <= '15:40') {
+    if (hi >= '07:00' && hi <= '15:40') {
         return 'A';
     }
     if (hi >= '15:41' && hi <= '23:20') {
@@ -682,7 +701,8 @@ function updateInput() {
     if (!process || process === 'null' || process === '-') {
         $('#submit').hide();
         $('#standby-wrapper').hide();
-        $('#is-standby').prop('checked', false);
+        $('#is-standby, #is-libur').prop('checked', false);
+        $('#standby-badge, #libur-badge').hide();
         form_input.innerHTML = "";
         document.getElementById('revisi-txt').value = "";
         
@@ -705,7 +725,8 @@ function updateInput() {
         
         typeProcess="production";
         $('#standby-wrapper').hide();
-        $('#is-standby').prop('checked', false);
+        $('#is-standby, #is-libur').prop('checked', false);
+        $('#standby-badge, #libur-badge').hide();
     }
     else if(process.split("-")[1] == 'f'){
         document.getElementById('model-txt').disabled = false;
@@ -716,7 +737,8 @@ function updateInput() {
         
         typeProcess="foregoing";
         $('#standby-wrapper').hide();
-        $('#is-standby').prop('checked', false);
+        $('#is-standby, #is-libur').prop('checked', false);
+        $('#standby-badge, #libur-badge').hide();
     }
     else{
         document.getElementById('model-txt').disabled = true;
@@ -782,8 +804,9 @@ function loadStaticFallbackForm(typeProcess, device, process) {
                 if (machSelect.length && machSelect.val()) {
                     machSelect.trigger('change');
                 }
-                if ($('#is-standby').is(':checked')) {
-                    applyStandbyMode(true);
+                var activeMode = getActiveSpecialMode();
+                if (activeMode) {
+                    applySpecialMachineMode(activeMode);
                 }
                 if ($('#model-txt').val()) {
                     $('#model-txt').trigger('change');
@@ -844,15 +867,47 @@ function findNoteInput() {
     return $('#form-input input[type="text"], #form-input textarea').not('.dyn-auto-judgment').last();
 }
 
+function getActiveSpecialMode() {
+    if ($('#is-standby').is(':checked')) return 'standby';
+    if ($('#is-libur').is(':checked')) return 'libur';
+    return null;
+}
+
 function applyStandbyMode(isActive) {
+    applySpecialMachineMode(isActive ? 'standby' : null);
+}
+
+function applySpecialMachineMode(mode) {
     var $form = $('#form-input');
+    var isActive = (mode === 'standby' || mode === 'libur');
+
+    if (mode === 'standby') {
+        $('#libur-badge').hide();
+        $('#standby-badge').fadeIn();
+        $('#standby-wrapper')
+            .removeClass('border-primary').addClass('border-warning')
+            .css('background', 'linear-gradient(135deg, #fff3cd 0%, #ffeeba 100%)');
+    } else if (mode === 'libur') {
+        $('#standby-badge').hide();
+        $('#libur-badge').fadeIn();
+        $('#standby-wrapper')
+            .removeClass('border-warning').addClass('border-primary')
+            .css('background', 'linear-gradient(135deg, #e7f1ff 0%, #cfe2ff 100%)');
+    } else {
+        $('#standby-badge, #libur-badge').fadeOut();
+        $('#standby-wrapper')
+            .removeClass('border-primary').addClass('border-warning')
+            .css('background', '#fffdf5');
+    }
+
     if (!$form.length || !$form.children().length) return;
 
     var $note = findNoteInput();
 
     if (isActive) {
-        $('#standby-badge').fadeIn();
-        $('#standby-wrapper').css('background', 'linear-gradient(135deg, #fff3cd 0%, #ffeeba 100%)');
+        var defaultNoteText = (mode === 'libur') ? 'Hari libur' : 'Mesin Stand By';
+        var noteBorderColor = (mode === 'libur') ? '#0d6efd' : '#ffc107';
+        var noteBgColor     = (mode === 'libur') ? '#f0f6ff' : '#fffde7';
 
         $form.find('input, select, textarea').each(function() {
             var $el = $(this);
@@ -871,12 +926,13 @@ function applyStandbyMode(isActive) {
             if ($note && $el.is($note)) {
                 $el.prop('readonly', false);
                 $el.prop('required', true);
-                if (!$.trim($el.val()) || $.trim($el.val()) === '-') {
-                    $el.val('Mesin Stand By');
+                var curNoteVal = $.trim($el.val());
+                if (!curNoteVal || curNoteVal === '-' || curNoteVal === 'Mesin Stand By' || curNoteVal === 'Hari libur') {
+                    $el.val(defaultNoteText);
                 }
                 $el.css({
-                    'border': '2px solid #ffc107',
-                    'background-color': '#fffde7'
+                    'border': '2px solid ' + noteBorderColor,
+                    'background-color': noteBgColor
                 });
                 return;
             }
@@ -887,7 +943,9 @@ function applyStandbyMode(isActive) {
                 }
                 var curType = ($el.attr('type') || '').toLowerCase();
                 if (curType === 'number' || curType === 'time' || curType === 'date') {
-                    $el.data('orig-type', curType);
+                    if (!$el.data('orig-type')) {
+                        $el.data('orig-type', curType);
+                    }
                     $el.attr('type', 'text');
                 }
                 if ($el.prop('required')) {
@@ -928,9 +986,6 @@ function applyStandbyMode(isActive) {
             $note.focus();
         }
     } else {
-        $('#standby-badge').fadeOut();
-        $('#standby-wrapper').css('background', 'linear-gradient(135deg, #fffcf0 0%, #fff3cd 100%)');
-
         $form.find('input, select, textarea').each(function() {
             var $el = $(this);
 
@@ -949,7 +1004,8 @@ function applyStandbyMode(isActive) {
                 if ($el.attr('data-is-required') !== '1') {
                     $el.prop('required', false);
                 }
-                if ($el.val() === 'Mesin Stand By') {
+                var curNote = $.trim($el.val());
+                if (curNote === 'Mesin Stand By' || curNote === 'Hari libur') {
                     $el.val('');
                 }
                 $el.css({
@@ -968,6 +1024,7 @@ function applyStandbyMode(isActive) {
             }
             var wasOrigRo = ($el.data('orig-readonly') === true || $el.hasClass('dyn-auto-judgment') || $el.attr('data-formula-type'));
             $el.prop('readonly', !!wasOrigRo);
+            $el.removeData('orig-readonly');
             if (!wasOrigRo && ($el.data('orig-required') || $el.attr('data-is-required') === '1')) {
                 $el.prop('required', true);
                 $el.removeData('orig-required');
@@ -997,7 +1054,17 @@ function applyStandbyMode(isActive) {
 }
 
 $(document).on('change', '#is-standby', function() {
-    applyStandbyMode($(this).is(':checked'));
+    if ($(this).is(':checked')) {
+        $('#is-libur').prop('checked', false);
+    }
+    applySpecialMachineMode(getActiveSpecialMode());
+});
+
+$(document).on('change', '#is-libur', function() {
+    if ($(this).is(':checked')) {
+        $('#is-standby').prop('checked', false);
+    }
+    applySpecialMachineMode(getActiveSpecialMode());
 });
 </script>
 <?= $this->endSection(); ?>

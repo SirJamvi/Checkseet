@@ -847,61 +847,218 @@ class Approval extends BaseController
     }
     
     /**
-     * Auto-sync data startup minggu berjalan yang belum memiliki weekly_id
-     * agar langsung muncul di tabel Weekly Approval secara real-time.
+     * Auto-sync data startup yang belum memiliki weekly_id ke blok 7 hari per bulan
+     * (tgl 1-7, 8-14, 15-21, 22-28, 29-akhir bulan; batas shift 07:00 s/d 06:59:59)
+     * agar tidak pernah melintas bulan dan langsung muncul di tabel Weekly Approval.
      */
     private function syncOngoingWeeklyStartup(): void
     {
         try {
             date_default_timezone_set('Asia/Jakarta');
             $db = \Config\Database::connect();
-            // Potong 7 jam untuk memanipulasi referensi "This Week" (Senin 07:00 - Senin 06:59)
-            $nowAdjusted = time() - (7 * 3600);
-            $baseMonday = date('Y-m-d', strtotime('monday this week', $nowAdjusted));
-            
-            $startOfWeek = $baseMonday . ' 07:00:00';
-            $endOfWeek   = date('Y-m-d', strtotime($baseMonday . ' +7 days')) . ' 06:59:59';
-            $periodStart = date('Y-m-d', strtotime($startOfWeek));
-            $periodEnd   = date('Y-m-d', strtotime($endOfWeek));
+            $weeklyModel = new WeeklyApprovalModel();
 
-            $unassignedCount = $db->table('startup')
-                ->where('created_at >=', $startOfWeek)
-                ->where('created_at <=', $endOfWeek)
-                ->where('weekly_id', null)
-                ->countAllResults();
+            // 1. Penyelarasan aman (idempoten) untuk record weekly_approvals startup yang BELUM di-approve
+            //    namun masih memakai rentang lama (lintas bulan atau > 7 hari seperti Senin s/d Senin depan).
+            //    Record yang sudah di-approve (QC/Prod atau weekly_document_approvals) TIDAK disentuh.
+            $unapprovedWeeklies = $db->table('weekly_approvals')
+                ->groupStart()
+                    ->where('doc_type', 'startup')
+                    ->orWhere('doc_type IS NULL')
+                    ->orWhere('doc_type', '')
+                ->groupEnd()
+                ->where('(status_qc IS NULL OR status_qc != "Approve")', null, false)
+                ->where('(status_production IS NULL OR status_production != "Approve")', null, false)
+                ->get()->getResultArray();
 
-            if ($unassignedCount > 0) {
-                $weeklyModel = new WeeklyApprovalModel();
-                $existing = $weeklyModel->where('period_start', $periodStart)
-                                        ->where('period_end', $periodEnd)
-                                        ->groupStart()
-                                            ->where('doc_type', 'startup')
-                                            ->orWhere('doc_type IS NULL')
-                                            ->orWhere('doc_type', '')
-                                        ->groupEnd()
-                                        ->first();
-
-                if ($existing) {
-                    $weeklyId = $existing['id'];
-                } else {
-                    $weeklyId = $weeklyModel->insert([
-                        'doc_type'          => 'startup',
-                        'device'            => null,
-                        'process'           => null,
-                        'period_start'      => $periodStart,
-                        'period_end'        => $periodEnd,
-                        'status'            => 'Pending',
-                        'status_qc'         => 'Pending',
-                        'status_production' => 'Pending',
-                    ]);
+            foreach ($unapprovedWeeklies as $uw) {
+                $pStart = trim((string)($uw['period_start'] ?? ''));
+                $pEnd   = trim((string)($uw['period_end'] ?? ''));
+                if ($pStart === '' || $pEnd === '') {
+                    continue;
+                }
+                $expected = getMonthlyWeeklyPeriod($pStart);
+                if ($pStart === $expected['period_start'] && $pEnd === $expected['period_end']) {
+                    continue; // Sudah sesuai blok 7 hari bulanan
                 }
 
-                if (!empty($weeklyId)) {
-                    $db->table('startup')
-                        ->where('created_at >=', $startOfWeek)
-                        ->where('created_at <=', $endOfWeek)
-                        ->where('weekly_id', null)
-                        ->update(['weekly_id' => $weeklyId]);
+                // Cek proteksi: jangan realign jika sudah ada dokumen mesin yang di-approve pada weekly ini
+                $approvedDocCount = $db->table('weekly_document_approvals')
+                    ->where('weekly_id', $uw['id'])
+                    ->groupStart()
+                        ->where('status_qc', 'Approve')
+                        ->orWhere('status_production', 'Approve')
+                    ->groupEnd()
+                    ->countAllResults();
+                if ($approvedDocCount > 0) {
+                    continue;
+                }
+
+                $linkedRows = $db->table('startup')
+                    ->select('id, shift, work_date, created_at')
+                    ->where('weekly_id', $uw['id'])
+                    ->get()->getResultArray();
+
+                if (empty($linkedRows)) {
+                    // Jika tidak ada data terhubung, perbaiki saja period_start & period_end ke blok yang valid
+                    $conflict = $weeklyModel->where('period_start', $expected['period_start'])
+                        ->where('period_end', $expected['period_end'])
+                        ->where('id !=', $uw['id'])
+                        ->groupStart()
+                            ->where('doc_type', 'startup')
+                            ->orWhere('doc_type IS NULL')
+                            ->orWhere('doc_type', '')
+                        ->groupEnd()
+                        ->first();
+                    if (!$conflict) {
+                        $weeklyModel->update($uw['id'], [
+                            'period_start' => $expected['period_start'],
+                            'period_end'   => $expected['period_end'],
+                        ]);
+                    }
+                    continue;
+                }
+
+                // Kelompokkan ulang seluruh baris yang terhubung ke blok bulanan 7 hari masing-masing
+                $buckets = [];
+                foreach ($linkedRows as $lr) {
+                    $wd = getRecordWorkDate($lr, 'Y-m-d');
+                    if ($wd === '-' || empty($wd)) {
+                        continue;
+                    }
+                    $blk = getMonthlyWeeklyPeriod($wd);
+                    $bKey = $blk['period_start'] . '_' . $blk['period_end'];
+                    if (!isset($buckets[$bKey])) {
+                        $buckets[$bKey] = [
+                            'start' => $blk['period_start'],
+                            'end'   => $blk['period_end'],
+                            'ids'   => [],
+                        ];
+                    }
+                    $buckets[$bKey]['ids'][] = $lr['id'];
+                }
+
+                if (empty($buckets)) {
+                    continue;
+                }
+
+                // Cari bucket terbesar untuk memakai ulang ID weekly lama (jika belum ada record konflik)
+                uasort($buckets, static function ($a, $b) {
+                    return count($b['ids']) <=> count($a['ids']);
+                });
+
+                $reusedOldId = false;
+                foreach ($buckets as $bData) {
+                    $existingTarget = $weeklyModel->where('period_start', $bData['start'])
+                        ->where('period_end', $bData['end'])
+                        ->where('id !=', $uw['id'])
+                        ->groupStart()
+                            ->where('doc_type', 'startup')
+                            ->orWhere('doc_type IS NULL')
+                            ->orWhere('doc_type', '')
+                        ->groupEnd()
+                        ->first();
+
+                    if ($existingTarget) {
+                        $targetWeeklyId = $existingTarget['id'];
+                    } elseif (!$reusedOldId) {
+                        $weeklyModel->update($uw['id'], [
+                            'doc_type'     => 'startup',
+                            'period_start' => $bData['start'],
+                            'period_end'   => $bData['end'],
+                        ]);
+                        $targetWeeklyId = $uw['id'];
+                        $reusedOldId = true;
+                    } else {
+                        $targetWeeklyId = $weeklyModel->insert([
+                            'doc_type'          => 'startup',
+                            'device'            => null,
+                            'process'           => null,
+                            'period_start'      => $bData['start'],
+                            'period_end'        => $bData['end'],
+                            'status'            => 'Pending',
+                            'status_qc'         => 'Pending',
+                            'status_production' => 'Pending',
+                        ]);
+                    }
+
+                    if (!empty($targetWeeklyId)) {
+                        foreach (array_chunk($bData['ids'], 500) as $chunk) {
+                            $db->table('startup')->whereIn('id', $chunk)->update(['weekly_id' => $targetWeeklyId]);
+                        }
+                    }
+                }
+
+                // Jika ID lama tidak dipakai ulang dan kini kosong total tanpa approval, bersihkan shell kosongnya
+                if (!$reusedOldId) {
+                    $remCount = $db->table('startup')->where('weekly_id', $uw['id'])->countAllResults();
+                    $remDocs  = $db->table('weekly_document_approvals')->where('weekly_id', $uw['id'])->countAllResults();
+                    if ($remCount === 0 && $remDocs === 0) {
+                        $db->table('weekly_approvals')->where('id', $uw['id'])->delete();
+                    }
+                }
+            }
+
+            // 2. Sinkronkan seluruh baris startup yang belum memiliki weekly_id (maks 2000 baris/call agar ringan)
+            $unassignedRows = $db->table('startup')
+                ->select('id, shift, work_date, created_at')
+                ->groupStart()
+                    ->where('weekly_id', null)
+                    ->orWhere('weekly_id', 0)
+                ->groupEnd()
+                ->orderBy('created_at', 'DESC')
+                ->limit(2000)
+                ->get()->getResultArray();
+
+            if (!empty($unassignedRows)) {
+                $groupedPeriods = [];
+                foreach ($unassignedRows as $uRow) {
+                    $wd = getRecordWorkDate($uRow, 'Y-m-d');
+                    if ($wd === '-' || empty($wd)) {
+                        continue;
+                    }
+                    $blk = getMonthlyWeeklyPeriod($wd);
+                    $key = $blk['period_start'] . '_' . $blk['period_end'];
+                    if (!isset($groupedPeriods[$key])) {
+                        $groupedPeriods[$key] = [
+                            'start' => $blk['period_start'],
+                            'end'   => $blk['period_end'],
+                            'ids'   => [],
+                        ];
+                    }
+                    $groupedPeriods[$key]['ids'][] = $uRow['id'];
+                }
+
+                foreach ($groupedPeriods as $gp) {
+                    $existing = $weeklyModel->where('period_start', $gp['start'])
+                        ->where('period_end', $gp['end'])
+                        ->groupStart()
+                            ->where('doc_type', 'startup')
+                            ->orWhere('doc_type IS NULL')
+                            ->orWhere('doc_type', '')
+                        ->groupEnd()
+                        ->first();
+
+                    if ($existing) {
+                        $weeklyId = $existing['id'];
+                    } else {
+                        $weeklyId = $weeklyModel->insert([
+                            'doc_type'          => 'startup',
+                            'device'            => null,
+                            'process'           => null,
+                            'period_start'      => $gp['start'],
+                            'period_end'        => $gp['end'],
+                            'status'            => 'Pending',
+                            'status_qc'         => 'Pending',
+                            'status_production' => 'Pending',
+                        ]);
+                    }
+
+                    if (!empty($weeklyId)) {
+                        foreach (array_chunk($gp['ids'], 500) as $chunk) {
+                            $db->table('startup')->whereIn('id', $chunk)->update(['weekly_id' => $weeklyId]);
+                        }
+                    }
                 }
             }
 
@@ -1164,31 +1321,55 @@ class Approval extends BaseController
             return "Data mingguan tidak ditemukan.";
         }
 
+        // Jika record mingguan startup yang belum di-approve masih memakai rentang lama (lintas bulan / >7 hari),
+        // selaraskan otomatis ke blok 7 hari bulanan terlebih dahulu.
+        if (
+            !empty($dataMingguan['period_start']) && !empty($dataMingguan['period_end']) &&
+            (empty($dataMingguan['doc_type']) || $dataMingguan['doc_type'] === 'startup') &&
+            ($dataMingguan['status_qc'] ?? '') !== 'Approve' &&
+            ($dataMingguan['status_production'] ?? '') !== 'Approve'
+        ) {
+            $expBlock = getMonthlyWeeklyPeriod($dataMingguan['period_start']);
+            if ($dataMingguan['period_start'] !== $expBlock['period_start'] || $dataMingguan['period_end'] !== $expBlock['period_end']) {
+                $this->syncOngoingWeeklyStartup();
+                $dataMingguan = $weeklyModel->find($id);
+                if (empty($dataMingguan)) {
+                    return redirect()->to(base_url('approval/weekly?type=startup'));
+                }
+            }
+        }
+
         $db = \Config\Database::connect();
         $deviceInfo = !empty($dataMingguan['device']) ? $db->table('device')->where('code', $dataMingguan['device'])->get()->getRowArray() : null;
         $processInfo = !empty($dataMingguan['process']) ? $db->table('proses')->where('process_code', $dataMingguan['process'])->get()->getRowArray() : null;
 
-        // Auto-sinkronisasi: update weekly_id untuk checksheet startup dalam rentang tanggal minggu ini yang belum ter-assign
+        // Auto-sinkronisasi: update weekly_id untuk checksheet startup dalam rentang work_date periode ini yang belum ter-assign
         if (!empty($dataMingguan['period_start']) && !empty($dataMingguan['period_end'])) {
-            $startStr = date('Y-m-d', strtotime($dataMingguan['period_start'])) . ' 00:00:00';
-            $endStr   = date('Y-m-d', strtotime($dataMingguan['period_end'])) . ' 23:59:59';
+            $pStartOnly  = date('Y-m-d', strtotime($dataMingguan['period_start']));
+            $pEndOnly    = date('Y-m-d', strtotime($dataMingguan['period_end']));
+            $workDateSql = getWorkDateSql('');
 
-            $syncBuilder = $db->table('startup')
-                ->where('created_at >=', $startStr)
-                ->where('created_at <=', $endStr)
-                ->groupStart()
-                    ->where('weekly_id', null)
-                    ->orWhere('weekly_id', 0)
-                ->groupEnd();
-
+            $params = [$pStartOnly, $pEndOnly];
+            $extraWhere = '';
             if (!empty($dataMingguan['device'])) {
-                $syncBuilder->where('device', $dataMingguan['device']);
+                $extraWhere .= ' AND `device` = ?';
+                $params[] = $dataMingguan['device'];
             }
             if (!empty($dataMingguan['process'])) {
-                $syncBuilder->where('process', $dataMingguan['process']);
+                $extraWhere .= ' AND `process` = ?';
+                $params[] = $dataMingguan['process'];
             }
-            $syncBuilder->update(['weekly_id' => $id]);
+
+            $db->query(
+                "UPDATE `startup` SET `weekly_id` = ? WHERE ({$workDateSql}) >= ? AND ({$workDateSql}) <= ? AND (`weekly_id` IS NULL OR `weekly_id` = 0){$extraWhere}",
+                array_merge([(int)$id], $params)
+            );
         }
+
+        $periodDatesList = (!empty($dataMingguan['period_start']) && !empty($dataMingguan['period_end']))
+            ? getWeeklyPeriodDates($dataMingguan['period_start'], $dataMingguan['period_end'], true)
+            : [];
+        $targetDays = !empty($periodDatesList) ? count($periodDatesList) : 7;
 
         $rawDocs = $this->StartupModel->getByWeeklyId($id, $dataMingguan['period_start'] ?? null, $dataMingguan['period_end'] ?? null);
 
@@ -1295,12 +1476,36 @@ class Approval extends BaseController
             }
         }
 
-        // Hitung total_days dan sematkan status approval per dokumen
+        // Hitung total_days (berbasis HARI UNIK, bukan jumlah dokumen), day-based status, dan sematkan approval per dokumen
         $docModel = new WeeklyDocumentApprovalModel();
         $docApprovals = $docModel->getGroupedByWeeklyId($id);
 
         foreach ($groupedData as $k => $item) {
-            $groupedData[$k]['total_days'] = count($item['dates']);
+            $datesDetail = $item['dates_detail'] ?? [];
+            $approvedDays = 0;
+            $pendingDays  = 0;
+            $rejectedDays = 0;
+            $totalSubmissions = 0;
+
+            foreach ($datesDetail as $dd) {
+                $totalSubmissions += (int)($dd['count'] ?? 1);
+                $dSt = $dd['status'] ?? 'Pending';
+                if ($dSt === 'Reject') {
+                    $rejectedDays++;
+                } elseif ($dSt === 'Pending') {
+                    $pendingDays++;
+                } else {
+                    $approvedDays++;
+                }
+            }
+
+            $groupedData[$k]['total_days']        = count($datesDetail);
+            $groupedData[$k]['target_days']       = $targetDays;
+            $groupedData[$k]['approved_days']     = $approvedDays;
+            $groupedData[$k]['pending_days']      = $pendingDays;
+            $groupedData[$k]['rejected_days']     = $rejectedDays;
+            $groupedData[$k]['total_submissions'] = $totalSubmissions;
+
             $docKey = trim((string)$item['device']) . '___' . trim((string)$item['process']) . '___' . trim((string)$item['machno']);
             $groupedData[$k]['doc_approval'] = $docApprovals[$docKey] ?? null;
         }
@@ -1322,6 +1527,7 @@ class Approval extends BaseController
         $data = [
             'title'          => 'Detail Dokumen Mingguan | Startup Management',
             'mingguan'       => $dataMingguan,
+            'target_days'    => $targetDays,
             'device_info'    => $deviceInfo,
             'process_info'   => $processInfo,
             'pending_daily'  => $pendingDaily,
@@ -1342,7 +1548,7 @@ class Approval extends BaseController
         return view('weekly_detail', $data);
     }
     
-    // Fungsi untuk menampilkan Form Checksheet Mingguan Lengkap (7 Hari: Senin s/d Minggu 23:59)
+    // Fungsi untuk menampilkan Form Checksheet Mingguan Lengkap (7 Hari / Blok Bulanan, Shift 07:00 s/d 06:59)
     public function weekly_form($weekly_id)
     {
         if(!$this->session->has('empid')){
@@ -1356,6 +1562,22 @@ class Approval extends BaseController
             return "Data mingguan tidak ditemukan.";
         }
 
+        if (
+            !empty($weeklyData['period_start']) && !empty($weeklyData['period_end']) &&
+            (empty($weeklyData['doc_type']) || $weeklyData['doc_type'] === 'startup') &&
+            ($weeklyData['status_qc'] ?? '') !== 'Approve' &&
+            ($weeklyData['status_production'] ?? '') !== 'Approve'
+        ) {
+            $expBlock = getMonthlyWeeklyPeriod($weeklyData['period_start']);
+            if ($weeklyData['period_start'] !== $expBlock['period_start'] || $weeklyData['period_end'] !== $expBlock['period_end']) {
+                $this->syncOngoingWeeklyStartup();
+                $weeklyData = $weeklyModel->find($weekly_id);
+                if (empty($weeklyData)) {
+                    return redirect()->to(base_url('approval/weekly?type=startup'));
+                }
+            }
+        }
+
         $device  = $this->request->getGet('device') ?? '';
         $process = $this->request->getGet('process') ?? '';
         $machno  = $this->request->getGet('machno') ?? '';
@@ -1363,18 +1585,18 @@ class Approval extends BaseController
         $periodStart = $weeklyData['period_start'];
         $periodEnd   = $weeklyData['period_end'];
 
-        $alldata = $this->StartupModel->getWeeklyChecksheetData($weekly_id, $device, $process, $machno, $periodStart, $periodEnd);
+        $rawAlldata = $this->StartupModel->getWeeklyChecksheetData($weekly_id, $device, $process, $machno, $periodStart, $periodEnd);
 
         // Fallback jika tidak menemukan dengan parameter spesifik machno
-        if (empty($alldata)) {
-            $alldata = $this->StartupModel->getWeeklyChecksheetData($weekly_id, $device, $process, '', $periodStart, $periodEnd);
+        if (empty($rawAlldata)) {
+            $rawAlldata = $this->StartupModel->getWeeklyChecksheetData($weekly_id, $device, $process, '', $periodStart, $periodEnd);
         }
 
-        if (empty($alldata)) {
+        if (empty($rawAlldata)) {
             return "Tidak ada data checksheet startup untuk mesin/proses ini pada periode " . date('d/m/Y', strtotime($periodStart)) . " s/d " . date('d/m/Y', strtotime($periodEnd)) . ".";
         }
 
-        $firstRow = $alldata[0];
+        $firstRow = $rawAlldata[0];
         $actualDevice  = !empty($device) ? $device : ($firstRow['device'] ?? '');
         $actualProcess = !empty($process) ? $process : ($firstRow['process'] ?? '');
         $actualMachno  = ($machno !== '' && $machno !== 'null') ? $machno : ($firstRow['machno'] ?? '');
@@ -1388,9 +1610,18 @@ class Approval extends BaseController
         $machnoEsc = esc($actualMachno);
         $machnoHidden = '<input type="hidden" id="detail-machno" value="' . $machnoEsc . '">';
 
+        $viewFilePath = APPPATH . 'Views/layout/' . $actualDevice . '/history/' . $folder . '/' . $actualProcess . '.php';
+        $formatted = \App\Libraries\WeeklyStartupFormatter::prepare($rawAlldata, $periodStart, $periodEnd, $viewFilePath);
+        $displayRows = $formatted['display_rows'];
+
         try {
             $viewPath = "/layout/" . $actualDevice . "/history/" . $folder . "/" . $actualProcess;
-            $tableHtml = view($viewPath, ['alldata' => $alldata]);
+            $tableHtml = view($viewPath, ['alldata' => $displayRows]);
+            $tableHtml = \App\Libraries\WeeklyStartupFormatter::postProcessHtml(
+                $tableHtml,
+                $formatted['slots'],
+                $formatted['rows_per_submission']
+            );
         } catch (\CodeIgniter\View\Exceptions\ViewException $e) {
             $tableHtml = "<div class='alert alert-danger'>Template form checksheet untuk proses " . esc($actualProcess) . " belum tersedia (File layout tidak ditemukan).</div>";
         }
@@ -1434,12 +1665,16 @@ class Approval extends BaseController
             'weekly_id'           => $weekly_id,
             'period_start'        => $periodStart,
             'period_end'          => $periodEnd,
+            'period_shift_label'  => formatWeeklyPeriodShiftText($periodStart, $periodEnd),
+            'filled_days'         => $formatted['filled_days'],
+            'target_days'         => $formatted['target_days'],
+            'actual_submissions'  => $formatted['actual_submissions'],
             'device'              => $actualDevice,
             'device_name'         => $deviceInfo['name'] ?? $actualDevice,
             'process'             => $actualProcess,
             'process_name'        => $processInfo['name'] ?? $actualProcess,
             'machno'              => $actualMachno,
-            'alldata'             => $alldata,
+            'alldata'             => $rawAlldata,
             'machnoHidden'        => $machnoHidden,
             'tableHtml'           => $tableHtml,
             'docApproval'         => $docApproval,

@@ -460,8 +460,13 @@ class PdfGenerator
 
         for ($i = 0; $i < $targetCols; $i++) {
             if (isset($alldata[$i])) {
-                $opEmpId  = $getVal($alldata[$i], ['empid', 'operator', 'created_by', 'name']);
-                $tdOpData = $doc->createElement('td', htmlspecialchars((string) $opEmpId));
+                $isEmptyPad = is_array($alldata[$i]) && (($alldata[$i]['_weekly_slot_type'] ?? '') === 'empty_pad');
+                if ($isEmptyPad) {
+                    $tdOpData = $doc->createElement('td', '');
+                } else {
+                    $opEmpId  = $getVal($alldata[$i], ['empid', 'operator', 'created_by', 'name']);
+                    $tdOpData = $doc->createElement('td', htmlspecialchars((string) $opEmpId));
+                }
             } else {
                 $tdOpData = $doc->createElement('td', '-');
             }
@@ -477,34 +482,39 @@ class PdfGenerator
 
         for ($i = 0; $i < $targetCols; $i++) {
             if (isset($alldata[$i])) {
-                $rawStatus  = (string) $getVal($alldata[$i], ['status', 'status_approval', 'is_approved', 'approval']);
-                $status     = strtolower(trim($rawStatus));
-                $isApproved = (
-                    $status !== '-' &&
-                    $status !== '' &&
-                    (strpos($status, 'approve') !== false || strpos($status, 'bypass') !== false || strpos($status, 'check') !== false)
-                );
-
-                if ($isApproved) {
-                    $spv = $getVal($alldata[$i], ['supervisor']);
-                    $ldr = $getVal($alldata[$i], ['leader']);
-                    $frm = $getVal($alldata[$i], ['foreman']);
-
-                    if ($spv !== '-') {
-                        $appText = trim((string) $spv) . "\n(Supervisor)";
-                    } elseif ($ldr !== '-') {
-                        $appText = trim((string) $ldr) . "\n(Leader)";
-                    } elseif ($frm !== '-') {
-                        $appText = trim((string) $frm) . "\n(Foreman)";
-                    } else {
-                        $cleanStatus = preg_replace('/^(approved?|check(ed)?)\s*(by\s*)?/i', '', trim($rawStatus));
-                        $appText     = !empty($cleanStatus) ? trim((string) $cleanStatus) : 'Approved';
-                    }
-
-                    $tdAppData = $doc->createElement('td');
-                    $tdAppData->appendChild($doc->createTextNode($appText));
+                $isEmptyPad = is_array($alldata[$i]) && (($alldata[$i]['_weekly_slot_type'] ?? '') === 'empty_pad');
+                if ($isEmptyPad) {
+                    $tdAppData = $doc->createElement('td', '');
                 } else {
-                    $tdAppData = $doc->createElement('td', '-');
+                    $rawStatus  = (string) $getVal($alldata[$i], ['status', 'status_approval', 'is_approved', 'approval']);
+                    $status     = strtolower(trim($rawStatus));
+                    $isApproved = (
+                        $status !== '-' &&
+                        $status !== '' &&
+                        (strpos($status, 'approve') !== false || strpos($status, 'bypass') !== false || strpos($status, 'check') !== false)
+                    );
+
+                    if ($isApproved) {
+                        $spv = $getVal($alldata[$i], ['supervisor']);
+                        $ldr = $getVal($alldata[$i], ['leader']);
+                        $frm = $getVal($alldata[$i], ['foreman']);
+
+                        if ($spv !== '-') {
+                            $appText = trim((string) $spv) . "\n(Supervisor)";
+                        } elseif ($ldr !== '-') {
+                            $appText = trim((string) $ldr) . "\n(Leader)";
+                        } elseif ($frm !== '-') {
+                            $appText = trim((string) $frm) . "\n(Foreman)";
+                        } else {
+                            $cleanStatus = preg_replace('/^(approved?|check(ed)?)\s*(by\s*)?/i', '', trim($rawStatus));
+                            $appText     = !empty($cleanStatus) ? trim((string) $cleanStatus) : 'Approved';
+                        }
+
+                        $tdAppData = $doc->createElement('td');
+                        $tdAppData->appendChild($doc->createTextNode($appText));
+                    } else {
+                        $tdAppData = $doc->createElement('td', '-');
+                    }
                 }
             } else {
                 $tdAppData = $doc->createElement('td', '-');
