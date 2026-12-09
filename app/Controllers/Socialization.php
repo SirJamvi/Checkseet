@@ -299,26 +299,40 @@ class Socialization extends BaseController
             $fromAddr = trim((string) ($emailCfg->fromEmail ?? '')) ?: 'mis@fti-foxconn.com';
             $fromName = trim((string) ($emailCfg->fromName ?? '')) ?: 'Checksheet Management System';
 
-            $email = \Config\Services::email();
-            $email->clear(true);
-            $email->setFrom($fromAddr, $fromName);
-            $email->setReplyTo($fromAddr, $fromName);
-            $email->setMailType('html');
-            $email->setTo($toEmails);
-            $email->setSubject($subject);
-            $email->setMessage($html);
-            $email->setAltMessage($plainText);
+            $sentList   = [];
+            $failedList = [];
+            $lastDebug  = '';
 
-            if ($email->send()) {
+            // Kirim satu per satu agar jika 1 alamat bermasalah/ditolak SMTP, penerima lain (seperti qa.01@fti-foxconn.com) tetap menerima email
+            foreach ($toEmails as $singleTo) {
+                $email = \Config\Services::email(null, false);
+                $email->clear(true);
+                $email->setFrom($fromAddr, $fromName);
+                $email->setReplyTo($fromAddr, $fromName);
+                $email->setMailType('html');
+                $email->setTo($singleTo);
+                $email->setSubject($subject);
+                $email->setMessage($html);
+                $email->setAltMessage($plainText);
+
+                if ($email->send(false)) {
+                    $sentList[] = $singleTo;
+                } else {
+                    $failedList[] = $singleTo;
+                    $lastDebug    = (string) $email->printDebugger(['headers']);
+                    log_message('error', 'Gagal kirim email sosialisasi ke ' . $singleTo . ': ' . $lastDebug);
+                }
+            }
+
+            if (!empty($sentList)) {
+                log_message('info', 'Email sosialisasi terkirim [' . $subject . '] ke: ' . implode(', ', $sentList));
                 return [
                     'sent'       => true,
-                    'recipients' => $toEmails,
-                    'error'      => '',
+                    'recipients' => $sentList,
+                    'error'      => !empty($failedList) ? ('Sebagian gagal: ' . implode(', ', $failedList)) : '',
                 ];
             }
 
-            $debug = (string) $email->printDebugger(['headers']);
-            log_message('error', 'Gagal kirim email sosialisasi: ' . $debug);
             return [
                 'sent'       => false,
                 'recipients' => $toEmails,
@@ -1325,11 +1339,8 @@ class Socialization extends BaseController
 
         $confirmedDate = $this->normalizeDate($this->request->getPost('confirmed_date')) ?? date('Y-m-d');
         $qaEmail       = trim((string) $this->request->getPost('qa_email'));
-        if ($qaEmail === '') {
-            $qaEmail = trim((string) ($form['qa_email'] ?? ''));
-        }
 
-        // Jika email QA/QC belum diisi manual, otomatis ambil dari database karyawan QA/QC (tbempinfa) atau .env
+        // Jika input Email QA/QC dikosongkan, selalu kirim ke seluruh email aktif QA/QC (dari tbempinfa + checksheet.users)
         if ($qaEmail === '') {
             $autoQaEmails = [];
             try {
