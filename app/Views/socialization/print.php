@@ -3,7 +3,7 @@
 
     $chk = function (bool $checked): string {
         if ($checked) {
-            return '<span class="cb cb-checked">&#10003;</span>';
+            return '<span class="cb cb-checked"><span class="cb-mark">&#10004;</span></span>';
         }
         return '<span class="cb">&nbsp;</span>';
     };
@@ -127,19 +127,29 @@
             margin-bottom: 2px;
         }
         .cb {
+            position: relative;
             display: inline-block;
-            width: 9.5px;
-            height: 9.5px;
-            border: 1px solid #111;
+            width: 10.5px;
+            height: 10.5px;
+            border: 1.2px solid #111;
             text-align: center;
-            line-height: 8.5px;
-            font-size: 7.5px;
+            line-height: 10px;
+            font-size: 8px;
             vertical-align: middle;
-            margin-right: 2px;
+            margin-right: 3px;
+            overflow: visible;
         }
         .cb-checked {
+            background: #ffffff;
+        }
+        .cb-mark {
+            position: absolute;
+            top: -4.5px;
+            left: 0px;
+            font-size: 15px;
             font-weight: bold;
-            background: #eef4ff;
+            line-height: 1;
+            color: #111;
         }
         .info-table td {
             padding: 1.5px 4px;
