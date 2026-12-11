@@ -345,12 +345,19 @@ class Foregoing extends BaseController
             $shiftVal = getAutoShift();
         }
         $inputDate = trim((string)$this->request->getVar('date'));
+        if (!$isEdit && $this->isRegularOperator()) {
+            $inputDate = date('Y-m-d');
+        }
         $yesterday = date('Y-m-d', strtotime('-1 day'));
 
 
         $customCreatedAt = null;
         if (!empty($inputDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $inputDate)) {
-            $customCreatedAt = $inputDate . ' ' . date('H:i:s');
+            if ($inputDate < date('Y-m-d') && $shiftVal === 'C' && (int)date('H') < 7) {
+                $customCreatedAt = $inputDate . ' 23:30:00';
+            } else {
+                $customCreatedAt = $inputDate . ' ' . date('H:i:s');
+            }
         }
 
                 $redirectUrl = $isEdit ? base_url('foregoing') : base_url('input');

@@ -425,7 +425,8 @@ class History extends BaseController
                 $alldata,
                 $weeklyInfo['period_start'],
                 $weeklyInfo['period_end'],
-                $viewFilePath
+                $viewFilePath,
+                true
             );
             $alldata       = $formatted['display_rows'];
             $wsfSlots      = $formatted['slots'];

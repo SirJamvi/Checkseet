@@ -745,7 +745,7 @@ class PdfGenerator
                     $rsAttr  = ($rs > 1) ? ' rowspan="' . $rs . '"' : '';
                     $wPct    = $sumSpanPct($targetCol, $cs);
                     $rawVal  = (string) ($cell['value'] ?? '');
-                    $valHtml = ($rawVal !== '') ? $this->formatPdfCellHtml($rawVal) : '-';
+                    $valHtml = ($rawVal !== '') ? $this->formatPdfCellHtml($rawVal) : '&nbsp;';
                     $html   .= "<{$tag}{$rsAttr}{$csAttr} style='width: {$wPct}%;'>{$valHtml}</{$tag}>";
                     $dIdx   += $cs;
                 } else {

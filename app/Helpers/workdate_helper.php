@@ -325,3 +325,51 @@ if (!function_exists('formatWeeklyPeriodShiftText')) {
         return date('d M Y', $tsStart) . ' (07:00) — ' . date('d M Y', $tsEnd) . ' (Akhir Shift C ' . date('d M', $nextDayTs) . ' 06:59)';
     }
 }
+
+if (!function_exists('getWeeklyPeriodCloseTimestamp')) {
+    /**
+     * Timestamp penutupan periode mingguan: (period_end + 1 hari) pukul 07:00:00 WIB
+     * setelah Shift C hari terakhir berakhir (06:59:59).
+     */
+    function getWeeklyPeriodCloseTimestamp(?string $periodEnd): ?int
+    {
+        if (empty($periodEnd)) {
+            return null;
+        }
+        $tsEnd = strtotime(trim((string) $periodEnd));
+        if (!$tsEnd) {
+            return null;
+        }
+        $closeTs = strtotime(date('Y-m-d', $tsEnd) . ' +1 day 07:00:00');
+        return $closeTs ?: null;
+    }
+}
+
+if (!function_exists('isWeeklyPeriodClosed')) {
+    /**
+     * True jika periode mingguan sudah melewati batas tutup (period_end + 1 hari 07:00:00 WIB).
+     */
+    function isWeeklyPeriodClosed(?string $periodEnd, ?int $nowTs = null): bool
+    {
+        $closeTs = getWeeklyPeriodCloseTimestamp($periodEnd);
+        if ($closeTs === null) {
+            return true;
+        }
+        $curr = ($nowTs !== null) ? $nowTs : time();
+        return $curr >= $closeTs;
+    }
+}
+
+if (!function_exists('formatWeeklyPeriodOpenTime')) {
+    /**
+     * Format label waktu dibukanya Weekly Approval (misal: "08 Nov 2026 07:00 WIB").
+     */
+    function formatWeeklyPeriodOpenTime(?string $periodEnd): string
+    {
+        $closeTs = getWeeklyPeriodCloseTimestamp($periodEnd);
+        if ($closeTs === null) {
+            return '-';
+        }
+        return date('d M Y 07:00', $closeTs) . ' WIB';
+    }
+}

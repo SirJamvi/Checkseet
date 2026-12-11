@@ -36,7 +36,8 @@ class WeeklyStartupFormatter
         array $rawRows,
         string $periodStart,
         string $periodEnd,
-        ?string $viewFilePath = null
+        ?string $viewFilePath = null,
+        bool $padToPageMultiple = false
     ): array {
         helper('workdate');
 
@@ -167,15 +168,28 @@ class WeeklyStartupFormatter
             }
         }
 
-        // 5. Jika jumlah slot < 7 (misal blok akhir bulan 29-31 hanya 3 hari), tambahkan kolom kosong total
-        $padNeeded = max(0, 7 - count($slots));
+        // 5. Tambahkan kolom padding bila diperlukan:
+        //    - Blok < 7 hari (misal akhir bulan 29-31): pakai 'empty_pad' agar sisa kolom kosong total
+        //    - Mode export ($padToPageMultiple = true) dengan > 7 kolom: genapkan ke kelipatan 7 pakai 'dash_pad' ('-')
+        $slotCount = count($slots);
+        $padType   = 'empty_pad';
+        if ($slotCount === 0) {
+            $padNeeded = 7;
+        } elseif ($slotCount < 7) {
+            $padNeeded = 7 - $slotCount;
+        } elseif ($padToPageMultiple) {
+            $padNeeded = (7 - ($slotCount % 7)) % 7;
+            $padType   = 'dash_pad';
+        } else {
+            $padNeeded = 0;
+        }
         for ($p = 0; $p < $padNeeded; $p++) {
             $slots[] = [
-                'type' => 'empty_pad',
+                'type' => $padType,
                 'date' => '',
             ];
             $padSub = self::buildPlaceholderSubmission(
-                'empty_pad',
+                $padType,
                 self::SENTINEL_EMPTY_DATE,
                 $rowsPerSubmission,
                 $templateMeta,
@@ -578,6 +592,17 @@ class WeeklyStartupFormatter
                         continue;
                     }
 
+                    if ($slotType === 'dash_pad') {
+                        $curTxt = trim($el->textContent);
+                        // Pertahankan sub-header shift A/B/C pada template multi-row seperti Wire Bond
+                        if (!$isDateRow && $rowLabel === '' && in_array($curTxt, ['A', 'B', 'C', '1', '2', '3'], true)) {
+                            continue;
+                        }
+                        self::setCellText($doc, $el, '-');
+                        self::appendInlineStyle($el, 'color: #6c757d; background-color: #fafafa;');
+                        continue;
+                    }
+
                     if ($slotType === 'missing') {
                         if ($isDateRow) {
                             self::appendInlineStyle($el, 'background-color: #fff8e1; color: #856404; font-weight: 600;');
@@ -702,6 +727,9 @@ class WeeklyStartupFormatter
                     if ($slotType === 'empty_pad') {
                         self::setCellText($doc, $el, '');
                         self::appendInlineStyle($el, 'background-color: #fafafa;');
+                    } elseif ($slotType === 'dash_pad') {
+                        self::setCellText($doc, $el, '-');
+                        self::appendInlineStyle($el, 'color: #6c757d; background-color: #fafafa;');
                     } elseif ($slotType === 'missing') {
                         if ($cIdx === $noColIdx || $cIdx === $dateColIdx) {
                             if ($cIdx === $dateColIdx) {

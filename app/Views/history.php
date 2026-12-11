@@ -28,13 +28,19 @@
       <div class="card-body">
         <div class="container-fluid collapse show" id="menu">
 
-          <div class="mb-3 row">
+          <div class="mb-3 row align-items-center">
             <label for="date" class="col-sm-1 col-form-label">Date Range</label>
             <div class="col-sm-3">
               <div id="daterange" class="form-control" style="background: #fff; cursor: pointer; padding: 5px 10px; border: 1px solid #ccc; width: 100%">
                 <i class="fa fa-calendar"></i>&nbsp;
                 <span></span> <i class="fa fa-caret-down"></i>
               </div>
+            </div>
+            <div class="col-sm-8">
+              <small class="text-muted">
+                <i class="fas fa-info-circle text-primary"></i>
+                Filter berdasarkan <strong>Tanggal Operasional Shift</strong> (<code>07:00</code> s/d <code>06:59</code> H+1). Input Shift C dini hari (<code>00:00&ndash;06:59</code>) tercatat pada tanggal sebelumnya.
+              </small>
             </div>
           </div>
 

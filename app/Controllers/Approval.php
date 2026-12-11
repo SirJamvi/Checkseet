@@ -239,29 +239,57 @@ class Approval extends BaseController
 
         $weeklyList = $weeklyModel->getWeeklyList();
 
-        // Ambil data tanggal checksheet aktif untuk setiap weekly_id agar modal reject dapat menampilkan info jumlah checksheet per hari
+        // Ambil data tanggal & shift checksheet aktif untuk setiap weekly_id agar modal reject dapat menampilkan info per hari & per shift
+        helper('workdate');
         $db = \Config\Database::connect();
         $weeklyIds = array_filter(array_column($weeklyList, 'id'));
         $datesByWeekly = [];
         $machinesByWeekly = [];
 
         if (!empty($weeklyIds)) {
+            $workDateSql = getWorkDateSql('');
+            $shiftSql    = "CASE
+                WHEN UPPER(TRIM(shift)) IN ('1', 'A') THEN 'A'
+                WHEN UPPER(TRIM(shift)) IN ('2', 'B') THEN 'B'
+                WHEN UPPER(TRIM(shift)) IN ('3', 'C') THEN 'C'
+                ELSE COALESCE(NULLIF(UPPER(TRIM(shift)), ''), '-')
+            END";
+
             $activeDatesQuery = $db->table('startup')
-                ->select('weekly_id, COALESCE(work_date, DATE(created_at)) as doc_date, COUNT(*) as doc_count, SUM(CASE WHEN status = "Reject" THEN 1 ELSE 0 END) as reject_count, SUM(CASE WHEN status = "Pending" OR status = "" OR status = "-" OR status IS NULL THEN 1 ELSE 0 END) as pending_count')
+                ->select("weekly_id, ({$workDateSql}) as doc_date, ({$shiftSql}) as norm_shift, COUNT(*) as doc_count, SUM(CASE WHEN status = 'Reject' THEN 1 ELSE 0 END) as reject_count, SUM(CASE WHEN status = 'Pending' OR status = '' OR status = '-' OR status IS NULL THEN 1 ELSE 0 END) as pending_count", false)
                 ->where('par000', '1')
                 ->whereIn('weekly_id', $weeklyIds)
-                ->groupBy('weekly_id, COALESCE(work_date, DATE(created_at))')
+                ->groupBy(["weekly_id", "({$workDateSql})", "({$shiftSql})"], false)
+                ->orderBy('doc_date', 'ASC')
+                ->orderBy('norm_shift', 'ASC')
                 ->get()->getResultArray();
 
             foreach ($activeDatesQuery as $ad) {
-                $wId = $ad['weekly_id'];
+                $wId   = $ad['weekly_id'];
                 $dDate = $ad['doc_date'];
+                $sCode = $ad['norm_shift'] ?: '-';
+                $cnt   = (int)$ad['doc_count'];
+                $rej   = (int)$ad['reject_count'];
+                $pend  = (int)$ad['pending_count'];
+
                 if (!isset($datesByWeekly[$wId])) {
                     $datesByWeekly[$wId] = [];
                 }
-                $datesByWeekly[$wId][$dDate] = [
-                    'count'        => (int)$ad['doc_count'],
-                    'reject_count' => (int)$ad['reject_count']
+                if (!isset($datesByWeekly[$wId][$dDate])) {
+                    $datesByWeekly[$wId][$dDate] = [
+                        'count'         => 0,
+                        'reject_count'  => 0,
+                        'pending_count' => 0,
+                        'shifts'        => []
+                    ];
+                }
+                $datesByWeekly[$wId][$dDate]['count']         += $cnt;
+                $datesByWeekly[$wId][$dDate]['reject_count']  += $rej;
+                $datesByWeekly[$wId][$dDate]['pending_count'] += $pend;
+                $datesByWeekly[$wId][$dDate]['shifts'][$sCode] = [
+                    'count'         => $cnt,
+                    'reject_count'  => $rej,
+                    'pending_count' => $pend,
                 ];
             }
 
@@ -299,27 +327,34 @@ class Approval extends BaseController
             return $this->response->setJSON(['status' => 'error', 'message' => 'ID mingguan diperlukan'])->setStatusCode(400);
         }
 
+        helper('workdate');
         $db = \Config\Database::connect();
+        $workDateSql = getWorkDateSql('startup');
         $machRows = $db->table('startup')
-            ->select('startup.weekly_id, 
-                      startup.device, 
-                      startup.process, 
-                      startup.machno, 
+            ->select("startup.weekly_id,
+                      startup.number,
+                      startup.device,
+                      startup.process,
+                      startup.machno,
+                      startup.lotno,
+                      startup.empid,
+                      startup.name,
                       startup.shift,
                       startup.work_date,
                       startup.created_at,
-                      COALESCE(startup.work_date, DATE(startup.created_at)) as doc_date, 
+                      ({$workDateSql}) as doc_date,
                       startup.status,
                       proses.name as process_name,
-                      device.name as device_name')
+                      device.name as device_name", false)
             ->join('proses', 'proses.process_code = startup.process', 'left')
             ->join('device', 'device.code = COALESCE(startup.device, proses.device)', 'left')
             ->where('startup.par000', '1')
             ->where('startup.weekly_id', $weeklyId)
             ->orderBy('startup.device', 'ASC')
             ->orderBy('startup.machno', 'ASC')
-            ->orderBy('COALESCE(startup.work_date, DATE(startup.created_at))', 'ASC', false)
+            ->orderBy("({$workDateSql})", 'ASC', false)
             ->orderBy('startup.created_at', 'ASC')
+            ->orderBy('startup.id', 'ASC')
             ->get()->getResultArray();
 
         $dayNamesIndo = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -330,7 +365,10 @@ class Approval extends BaseController
             $devKey = $mr['device'] ?: '';
             $procKey = $mr['process'] ?: '';
             $uniqueKey = $devKey . '__' . $procKey . '__' . $machKey;
-            $dDate = $mr['doc_date'];
+            $dDate = getRecordWorkDate($mr, 'Y-m-d');
+            if ($dDate === '-' || empty($dDate)) {
+                $dDate = $mr['doc_date'];
+            }
             $dayTs = strtotime($dDate);
             $dayName = $dayNamesIndo[(int)date('w', $dayTs)];
 
@@ -341,13 +379,38 @@ class Approval extends BaseController
                     'device_name'  => $mr['device_name'] ?: $mr['device'],
                     'process'      => $mr['process'] ?: '',
                     'process_name' => $mr['process_name'] ?: $mr['process'],
-                    'dates'        => []
+                    'dates'        => [],
+                    'documents'    => [],
                 ];
             }
             $rawSt = trim((string)($mr['status'] ?? ''));
             $isRej = ($rawSt === 'Reject');
             $isPend = ($rawSt === 'Pending' || $rawSt === '' || $rawSt === '-');
             $canonicalSt = $isRej ? 'Reject' : ($isPend ? 'Pending' : 'Approved');
+
+            $rawShift = strtoupper(trim((string)($mr['shift'] ?? '')));
+            if ($rawShift === '1') {
+                $normShift = 'A';
+            } elseif ($rawShift === '2') {
+                $normShift = 'B';
+            } elseif ($rawShift === '3') {
+                $normShift = 'C';
+            } else {
+                $normShift = $rawShift !== '' ? $rawShift : '-';
+            }
+
+            $machines[$uniqueKey]['documents'][] = [
+                'number'            => (string)($mr['number'] ?? ''),
+                'date'              => $dDate,
+                'date_label'        => $dayName . ', ' . date('d/m/Y', $dayTs),
+                'shift'             => $normShift,
+                'time'              => !empty($mr['created_at']) ? date('H:i', strtotime($mr['created_at'])) : '-',
+                'created_at_actual' => !empty($mr['created_at']) ? date('d/m/Y H:i', strtotime($mr['created_at'])) : '-',
+                'lotno'             => trim((string)($mr['lotno'] ?? '')) ?: '-',
+                'operator'          => trim((string)(!empty($mr['name']) ? $mr['name'] : ($mr['empid'] ?? ''))) ?: '-',
+                'status'            => $canonicalSt,
+                'raw_status'        => $rawSt,
+            ];
 
             if (!isset($machines[$uniqueKey]['dates'][$dDate])) {
                 $machines[$uniqueKey]['dates'][$dDate] = [
@@ -586,6 +649,21 @@ class Approval extends BaseController
             $msg = 'Akses ditolak: Anda tidak memiliki otoritas persetujuan Production. Hanya Leader/Foreman/Supervisor Production yang diizinkan menyetujui bagian Production.';
             if ($isAjax) {
                 return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => $msg]);
+            }
+            $this->session->setFlashdata('error', $msg);
+            return redirect()->to($backUrlFallback);
+        }
+
+        // Kunci Weekly Approval sebelum periode berakhir (H+1 pukul 07:00:00 setelah Shift C hari terakhir selesai)
+        // Super Admin diperbolehkan bypass kunci waktu ini.
+        helper('workdate');
+        if ($action === 'Approve' && !$isAdmin && !isWeeklyPeriodClosed($batch['period_end'] ?? null)) {
+            $pStartDisp = !empty($batch['period_start']) ? date('d/m/Y', strtotime($batch['period_start'])) : '-';
+            $pEndDisp   = !empty($batch['period_end']) ? date('d/m/Y', strtotime($batch['period_end'])) : '-';
+            $openAtDisp = formatWeeklyPeriodOpenTime($batch['period_end'] ?? null);
+            $msg = "Persetujuan ditolak: Periode mingguan {$pStartDisp} s/d {$pEndDisp} masih berjalan (menunggu akhir Shift C). Weekly Approval baru dapat dilakukan mulai {$openAtDisp}.";
+            if ($isAjax) {
+                return $this->response->setStatusCode(400)->setJSON(['status' => 'error', 'message' => $msg]);
             }
             $this->session->setFlashdata('error', $msg);
             return redirect()->to($backUrlFallback);
@@ -1102,14 +1180,16 @@ class Approval extends BaseController
             return redirect()->to(base_url().'login');
         }
 
-        $weekly_id     = $this->request->getPost('weekly_id');
-        $departemen    = strtolower(trim((string)$this->request->getPost('departemen')));
-        $rejected_days = $this->request->getPost('rejected_days');
-        $reject_note   = trim((string)$this->request->getPost('reject_note'));
-        $targetMachno  = trim((string)($this->request->getPost('machno') ?? $this->request->getPost('target_machno') ?? ''));
-        $targetDevice  = trim((string)($this->request->getPost('device') ?? $this->request->getPost('target_device') ?? ''));
-        $targetProcess = trim((string)($this->request->getPost('process') ?? $this->request->getPost('target_process') ?? ''));
-        $redirectTo    = trim((string)($this->request->getPost('redirect_to') ?? 'weekly'));
+        $weekly_id           = $this->request->getPost('weekly_id');
+        $departemen          = strtolower(trim((string)$this->request->getPost('departemen')));
+        $rejected_numbers    = $this->request->getPost('rejected_numbers');
+        $rejected_day_shifts = $this->request->getPost('rejected_day_shifts');
+        $rejected_days       = $this->request->getPost('rejected_days');
+        $reject_note         = trim((string)$this->request->getPost('reject_note'));
+        $targetMachno        = trim((string)($this->request->getPost('machno') ?? $this->request->getPost('target_machno') ?? ''));
+        $targetDevice        = trim((string)($this->request->getPost('device') ?? $this->request->getPost('target_device') ?? ''));
+        $targetProcess       = trim((string)($this->request->getPost('process') ?? $this->request->getPost('target_process') ?? ''));
+        $redirectTo          = trim((string)($this->request->getPost('redirect_to') ?? 'weekly'));
 
         $weeklyModel = new WeeklyApprovalModel();
         $weeklyRecord = $weeklyModel->find($weekly_id);
@@ -1135,8 +1215,12 @@ class Approval extends BaseController
             return redirect()->to($backUrl);
         }
 
-        if (empty($rejected_days) || !is_array($rejected_days)) {
-            $this->session->setFlashdata('error', 'Gagal Reject: Anda wajib memilih minimal 1 hari/tanggal yang bermasalah!');
+        $hasNumbers   = is_array($rejected_numbers) && !empty($rejected_numbers);
+        $hasDayShifts = is_array($rejected_day_shifts) && !empty($rejected_day_shifts);
+        $hasDays      = is_array($rejected_days) && !empty($rejected_days);
+
+        if (!$hasNumbers && !$hasDayShifts && !$hasDays) {
+            $this->session->setFlashdata('error', 'Gagal Reject: Anda wajib memilih minimal 1 nomor dokumen / shift / hari yang bermasalah!');
             return redirect()->to($backUrl);
         }
 
@@ -1156,7 +1240,9 @@ class Approval extends BaseController
             $targetProcess = '';
         }
 
+        helper('workdate');
         $db = \Config\Database::connect();
+        $workDateSql = getWorkDateSql('');
         $docModel = new WeeklyDocumentApprovalModel();
         $deptStatusField = ($departemen === 'qc') ? 'status_qc' : 'status_production';
 
@@ -1169,11 +1255,22 @@ class Approval extends BaseController
             }
         }
 
-        // 2. Validasi Proteksi: Jika menargetkan Semua Mesin (ALL)
-        $approvedDocs = $docModel->where('weekly_id', $weekly_id)
-            ->where($deptStatusField, 'Approve')
-            ->findAll();
-        $approvedMachnos = array_unique(array_filter(array_column($approvedDocs, 'machno')));
+        // 2. Bangun daftar dokumen mesin yang sudah Approved (dept ini maupun full-approved) agar tidak ikut terbuka
+        $allDocApprovals = $docModel->where('weekly_id', $weekly_id)->findAll();
+        $approvedDocKeys = [];
+        $approvedMachnos = [];
+        foreach ($allDocApprovals as $ad) {
+            $isDeptApproved = (($ad[$deptStatusField] ?? '') === 'Approve');
+            $isFullDocApproved = (($ad['status_qc'] ?? '') === 'Approve' && ($ad['status_production'] ?? '') === 'Approve');
+            if ($isDeptApproved || $isFullDocApproved) {
+                $dKey = trim((string)$ad['device']) . '___' . trim((string)$ad['process']) . '___' . trim((string)$ad['machno']);
+                $approvedDocKeys[$dKey] = true;
+                if (trim((string)$ad['machno']) !== '') {
+                    $approvedMachnos[] = trim((string)$ad['machno']);
+                }
+            }
+        }
+        $approvedMachnos = array_unique($approvedMachnos);
 
         $allBatchMachines = $db->table('startup')
             ->select('DISTINCT machno')
@@ -1198,8 +1295,6 @@ class Approval extends BaseController
         $machineLabel = !empty($targetMachno) ? "Mesin {$targetMachno}" : "Semua Mesin";
         $fullRejectReason = "[Weekly Reject oleh {$rejectedBy} - {$machineLabel}]: {$reject_note}";
 
-        $db = \Config\Database::connect();
-        $unlockedDatesFormatted = [];
         $dayNamesIndo = [
             'Monday'    => 'Senin',
             'Tuesday'   => 'Selasa',
@@ -1210,20 +1305,8 @@ class Approval extends BaseController
             'Sunday'    => 'Minggu',
         ];
 
-        // Granular Day-Unlock: Reset Daily Approval Foreman hanya pada mesin & tanggal-tanggal yang dipilih
-        foreach ($rejected_days as $day) {
-            $dayClean = trim((string)$day);
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dayClean)) {
-                continue;
-            }
-
-            $ts = strtotime($dayClean);
-            $dayName = $dayNamesIndo[date('l', $ts)] ?? date('l', $ts);
-            $unlockedDatesFormatted[] = $dayName . ' (' . date('d/m', $ts) . ')';
-
-            $syncStartup = $db->table('startup')
-                ->where('COALESCE(work_date, DATE(created_at)) =', $dayClean)
-                ->where('par000', '1')
+        $applyScopeFilters = function ($builder) use ($weekly_id, $targetDevice, $targetProcess, $targetMachno, $weeklyRecord) {
+            $builder->where('par000', '1')
                 ->groupStart()
                     ->where('weekly_id', $weekly_id)
                     ->orGroupStart()
@@ -1233,44 +1316,183 @@ class Approval extends BaseController
                 ->groupEnd();
 
             if (!empty($targetDevice)) {
-                $syncStartup->where('device', $targetDevice);
+                $builder->where('device', $targetDevice);
             } elseif (!empty($weeklyRecord['device'])) {
-                $syncStartup->where('device', $weeklyRecord['device']);
+                $builder->where('device', $weeklyRecord['device']);
             }
 
             if (!empty($targetProcess)) {
-                $syncStartup->where('process', $targetProcess);
+                $builder->where('process', $targetProcess);
             } elseif (!empty($weeklyRecord['process'])) {
-                $syncStartup->where('process', $weeklyRecord['process']);
+                $builder->where('process', $weeklyRecord['process']);
             }
 
             if (!empty($targetMachno)) {
-                $syncStartup->where('machno', $targetMachno);
+                $builder->where('machno', $targetMachno);
             } elseif (!empty($weeklyRecord['machno'])) {
-                $syncStartup->where('machno', $weeklyRecord['machno']);
-            } elseif (!empty($approvedMachnos)) {
-                // Jangan sentuh / unlock mesin-mesin yang sudah diapprove
-                $syncStartup->whereNotIn('machno', $approvedMachnos);
+                $builder->where('machno', $weeklyRecord['machno']);
             }
+        };
 
-            $syncStartup->update([
-                'status'        => 'Reject',
-                'reject_reason' => $fullRejectReason,
-                'reject_by'     => $rejectedBy,
-                'reject_date'   => $now,
-                'edit_status'   => 1, // Unlock form agar operator/foreman dapat mengedit
-                'unlocked_by'   => $approverName,
-                // Reset daily approval signatures agar Foreman/Leader wajib memeriksa & approve ulang
-                'foreman'       => null,
-                'leader'        => null,
-                'supervisor'    => null,
-                'role'          => null,
-                'weekly_id'     => $weekly_id
-            ]);
+        $normalizeShiftCode = static function ($raw): string {
+            $s = strtoupper(trim((string)$raw));
+            if ($s === '1') return 'A';
+            if ($s === '2') return 'B';
+            if ($s === '3') return 'C';
+            return $s !== '' ? $s : '-';
+        };
+
+        $numbersToReject = [];
+        $unlockedLabels  = [];
+
+        if ($hasNumbers) {
+            // Mode 1: Granular per nomor dokumen checksheet (spesifik dokumen + shift)
+            $cleanNumbers = [];
+            foreach ($rejected_numbers as $num) {
+                $n = trim((string)$num);
+                if ($n !== '' && $n !== '0') {
+                    $cleanNumbers[] = $n;
+                }
+            }
+            $cleanNumbers = array_values(array_unique($cleanNumbers));
+
+            if (!empty($cleanNumbers)) {
+                $q = $db->table('startup')
+                    ->select("number, device, process, COALESCE(machno, '') as machno, shift, work_date, created_at, ({$workDateSql}) as op_date", false)
+                    ->whereIn('number', $cleanNumbers);
+                $applyScopeFilters($q);
+                $matchedRows = $q->get()->getResultArray();
+
+                foreach ($matchedRows as $mr) {
+                    $docKey = trim((string)$mr['device']) . '___' . trim((string)$mr['process']) . '___' . trim((string)$mr['machno']);
+                    if (isset($approvedDocKeys[$docKey])) {
+                        continue;
+                    }
+                    $numVal = trim((string)$mr['number']);
+                    if ($numVal === '' || isset($numbersToReject[$numVal])) {
+                        continue;
+                    }
+                    $numbersToReject[$numVal] = $numVal;
+
+                    $opDate  = getRecordWorkDate($mr, 'Y-m-d');
+                    $ts      = strtotime($opDate !== '-' ? $opDate : ($mr['op_date'] ?? $now));
+                    $dayName = $dayNamesIndo[date('l', $ts)] ?? date('l', $ts);
+                    $sh      = $normalizeShiftCode($mr['shift'] ?? '');
+                    $unlockedLabels[] = "#{$numVal} ({$dayName} " . date('d/m', $ts) . " Shift {$sh})";
+                }
+            }
+        } elseif ($hasDayShifts) {
+            // Mode 2: Granular per tanggal operasional + shift (umumnya pada mode Semua Mesin)
+            foreach ($rejected_day_shifts as $token) {
+                $parts = explode('|', trim((string)$token), 2);
+                $dayClean = trim((string)($parts[0] ?? ''));
+                $shiftReq = strtoupper(trim((string)($parts[1] ?? '')));
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dayClean) || $shiftReq === '') {
+                    continue;
+                }
+
+                $q = $db->table('startup')
+                    ->select("number, device, process, COALESCE(machno, '') as machno, shift, work_date, created_at", false)
+                    ->where("({$workDateSql}) = " . $db->escape($dayClean), null, false);
+
+                if ($shiftReq === 'A') {
+                    $q->whereIn('shift', ['A', 'a', '1']);
+                } elseif ($shiftReq === 'B') {
+                    $q->whereIn('shift', ['B', 'b', '2']);
+                } elseif ($shiftReq === 'C') {
+                    $q->whereIn('shift', ['C', 'c', '3']);
+                } elseif ($shiftReq === '-') {
+                    $q->groupStart()->where('shift', '')->orWhere('shift IS NULL')->orWhere('shift', '-')->groupEnd();
+                } else {
+                    $q->where('shift', $shiftReq);
+                }
+
+                $applyScopeFilters($q);
+                $matchedRows = $q->get()->getResultArray();
+
+                $matchedThisShift = false;
+                foreach ($matchedRows as $mr) {
+                    $docKey = trim((string)$mr['device']) . '___' . trim((string)$mr['process']) . '___' . trim((string)$mr['machno']);
+                    if (isset($approvedDocKeys[$docKey])) {
+                        continue;
+                    }
+                    $numVal = trim((string)$mr['number']);
+                    if ($numVal !== '') {
+                        $numbersToReject[$numVal] = $numVal;
+                        $matchedThisShift = true;
+                    }
+                }
+
+                if ($matchedThisShift) {
+                    $ts      = strtotime($dayClean);
+                    $dayName = $dayNamesIndo[date('l', $ts)] ?? date('l', $ts);
+                    $unlockedLabels[] = "{$dayName} (" . date('d/m', $ts) . " Shift {$shiftReq})";
+                }
+            }
+        } elseif ($hasDays) {
+            // Mode 3: Fallback per tanggal operasional
+            foreach ($rejected_days as $day) {
+                $dayClean = trim((string)$day);
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dayClean)) {
+                    continue;
+                }
+
+                $q = $db->table('startup')
+                    ->select("number, device, process, COALESCE(machno, '') as machno", false)
+                    ->where("({$workDateSql}) = " . $db->escape($dayClean), null, false);
+                $applyScopeFilters($q);
+                $matchedRows = $q->get()->getResultArray();
+
+                $matchedThisDay = false;
+                foreach ($matchedRows as $mr) {
+                    $docKey = trim((string)$mr['device']) . '___' . trim((string)$mr['process']) . '___' . trim((string)$mr['machno']);
+                    if (isset($approvedDocKeys[$docKey])) {
+                        continue;
+                    }
+                    $numVal = trim((string)$mr['number']);
+                    if ($numVal !== '') {
+                        $numbersToReject[$numVal] = $numVal;
+                        $matchedThisDay = true;
+                    }
+                }
+
+                if ($matchedThisDay) {
+                    $ts      = strtotime($dayClean);
+                    $dayName = $dayNamesIndo[date('l', $ts)] ?? date('l', $ts);
+                    $unlockedLabels[] = "{$dayName} (" . date('d/m', $ts) . ")";
+                }
+            }
+        }
+
+        $uniqueNumbers = array_values($numbersToReject);
+        if (empty($uniqueNumbers)) {
+            $this->session->setFlashdata('error', 'Tidak ada dokumen checksheet yang memenuhi syarat untuk di-reject (kemungkinan sudah Approved atau tidak ditemukan).');
+            return redirect()->to($backUrl);
+        }
+
+        // Update seluruh baris parameter berdasarkan number dokumen yang terpilih (hanya dokumen/shift terkait, tidak menyentuh shift lain)
+        foreach (array_chunk($uniqueNumbers, 200) as $numChunk) {
+            $db->table('startup')
+                ->whereIn('number', $numChunk)
+                ->update([
+                    'status'        => 'Reject',
+                    'reject_reason' => $fullRejectReason,
+                    'reject_by'     => $rejectedBy,
+                    'reject_date'   => $now,
+                    'edit_status'   => 1, // Unlock form agar operator/foreman dapat mengedit
+                    'unlocked_by'   => $approverName,
+                    // Reset daily approval signatures agar Foreman/Leader wajib memeriksa & approve ulang
+                    'foreman'       => null,
+                    'leader'        => null,
+                    'supervisor'    => null,
+                    'role'          => null,
+                    'weekly_id'     => $weekly_id
+                ]);
         }
 
         // Update record di weekly_approvals: status menjadi 'Rejected', reset sign-off QC & Prod
-        $rejectedDaysStr = (!empty($targetMachno) ? "[{$targetMachno}] " : "") . implode(', ', $rejected_days);
+        $rawRejectedDaysStr = (!empty($targetMachno) ? "[{$targetMachno}] " : "") . implode(', ', $unlockedLabels);
+        $rejectedDaysStr = mb_substr($rawRejectedDaysStr, 0, 250);
         $fullRejectNoteWeekly = (!empty($targetMachno) ? "[Mesin {$targetMachno}]: " : "") . $reject_note;
 
         $weeklyModel->update($weekly_id, [
@@ -1288,8 +1510,9 @@ class Approval extends BaseController
             'updated_at'          => $now
         ]);
 
-        $formattedListStr = implode(', ', $unlockedDatesFormatted);
-        $successMsg = "Checksheet {$machineLabel} pada hari [{$formattedListStr}] berhasil di-Reject! Status checksheet harian telah di-unlock menjadi 'Reject' agar Foreman dan Operator dapat melakukan perbaikan.";
+        $formattedListStr = implode(', ', $unlockedLabels);
+        $docTotal = count($uniqueNumbers);
+        $successMsg = "Sebanyak {$docTotal} dokumen checksheet {$machineLabel} [{$formattedListStr}] berhasil di-Reject! Status checksheet harian tersebut telah di-unlock menjadi 'Reject' agar Foreman dan Operator dapat melakukan perbaikan tanpa mengganggu shift lain.";
         $this->session->setFlashdata('message', $successMsg);
         $this->session->setFlashdata('success', $successMsg);
 
@@ -1411,6 +1634,7 @@ class Approval extends BaseController
                     'total_days'         => 0,
                     'dates'              => [],
                     'dates_detail'       => [],
+                    'documents_detail'   => [],
                     'lots'               => [],
                     'models'             => [],
                     'pending_count'      => 0,
@@ -1432,6 +1656,33 @@ class Approval extends BaseController
             }
 
             $canonicalSt = $isRejected ? 'Reject' : ($isPending ? 'Pending' : 'Approved');
+
+            $rawDocShift = strtoupper(trim((string)($doc['shift'] ?? '')));
+            if ($rawDocShift === '1') {
+                $normDocShift = 'A';
+            } elseif ($rawDocShift === '2') {
+                $normDocShift = 'B';
+            } elseif ($rawDocShift === '3') {
+                $normDocShift = 'C';
+            } else {
+                $normDocShift = $rawDocShift !== '' ? $rawDocShift : '-';
+            }
+
+            $actualCreatedAt = !empty($doc['created_at_actual']) ? $doc['created_at_actual'] : ($doc['created_at'] ?? '');
+            $groupedData[$groupKey]['documents_detail'][] = [
+                'number'            => (string)($doc['number'] ?? ''),
+                'date'              => $fullDateYmd,
+                'date_label'        => $dayName . ', ' . date('d/m/Y', $workTs),
+                'shift'             => $normDocShift,
+                'time'              => !empty($actualCreatedAt) ? date('H:i', strtotime($actualCreatedAt)) : '-',
+                'created_at_actual' => !empty($actualCreatedAt) ? date('d/m/Y H:i', strtotime($actualCreatedAt)) : '-',
+                'lotno'             => trim((string)($doc['lotno'] ?? '')) ?: '-',
+                'operator'          => trim((string)($doc['empid'] ?? '')) ?: '-',
+                'status'            => $canonicalSt,
+                'raw_status'        => $st,
+                'reject_reason'     => $doc['reject_reason'] ?? '',
+                'reject_by'         => $doc['reject_by'] ?? '',
+            ];
 
             if (!isset($groupedData[$groupKey]['dates_detail'][$fullDateYmd])) {
                 $groupedData[$groupKey]['dates_detail'][$fullDateYmd] = [

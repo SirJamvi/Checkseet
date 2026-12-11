@@ -25,6 +25,11 @@
     $yesterday = date('Y-m-d', strtotime('-1 day'));
     $initialDate = $today;
     $autoShift = function_exists('getAutoShift') ? getAutoShift() : 'A';
+    $isRegularOp = \App\Models\EmpModel::isOperatorPosition(
+        (string) $session->get('positionid'),
+        (bool) $session->get('isadmin')
+    );
+    $isEarlyShiftC = ((int) date('H') < 7);
   ?>
 
     <div class="container-fluid">
@@ -41,10 +46,25 @@
               <div class="mb-3 row">
                 <label for="date" class="col-sm-2 col-form-label">Date</label>
                 <div class="col-sm-6">
-                  <input type="date" class="form-control font-weight-bold" id="date" name="date" 
-                         value="<?= $initialDate ?>" 
-                         min="<?= $yesterday ?>" 
-                         max="<?= $today ?>" required>
+                  <?php if ($isRegularOp): ?>
+                    <input type="date" class="form-control font-weight-bold" id="date" name="date"
+                           value="<?= $initialDate ?>"
+                           readonly style="background-color: #e9ecef; pointer-events: none;" required>
+                  <?php else: ?>
+                    <input type="date" class="form-control font-weight-bold" id="date" name="date" 
+                           value="<?= $initialDate ?>" 
+                           min="<?= $yesterday ?>" 
+                           max="<?= $today ?>" required>
+                  <?php endif; ?>
+                  <small class="form-text text-muted d-block mt-1">
+                    <?php if ($isEarlyShiftC): ?>
+                      <i class="fas fa-info-circle text-primary"></i> Jam server saat ini dini hari (00:00&ndash;06:59). Untuk Shift C, biarkan tanggal hari ini &mdash; sistem otomatis mencatat ke tanggal operasional kemarin (<strong><?= date('d/m/Y', strtotime('-1 day')) ?></strong>).
+                    <?php elseif ($isRegularOp): ?>
+                      Tanggal mengikuti jam server secara otomatis.
+                    <?php else: ?>
+                      Khusus input Shift C dini hari (00:00&ndash;06:59), gunakan tanggal hari ini agar otomatis masuk ke operasional H-1.
+                    <?php endif; ?>
+                  </small>
                 </div>
               </div>
 
